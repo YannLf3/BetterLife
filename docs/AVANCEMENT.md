@@ -5,8 +5,8 @@
 
 ## Où on en est
 
-- **Phase actuelle :** Phase 0, étapes 1 à 3 ✅ (Xcode, compte, projet créé). Étape 4 (ajout des 2 widgets) à faire par Yann.
-- **Prochaine action :** rouvrir `BetterLife/BetterLife.xcodeproj`, suivre `docs/PHASE0-GUIDE.md` étapes 4 et 5, puis revenir dans Claude Code.
+- **Phase actuelle :** Phase 0, étapes 1 à 5 ✅. Package `Packages/BetterLifeKit` créé par Claude. Étape 6 (l'ajouter dans Xcode) à faire par Yann.
+- **Prochaine action :** `docs/PHASE0-GUIDE.md` étapes 6 et 7, puis revenir dans Claude Code.
 - **GitHub :** https://github.com/YannLf3/BetterLife (public, MIT). Pousser après chaque commit si Yann le demande.
 - **En attente de validation :** plan Phase 1 (`docs/PHASE1-PLAN.md`).
 
@@ -47,6 +47,10 @@
 - Note : Xcode 27 crée la liste rapide « New Project » → passer par **Choose Template…** ; le projet est au nouveau format `project.xcproj`.
 - Dépôt Git initialisé à la racine + `.gitignore`, `LICENSE` (MIT), `README.md`. Premier commit.
 - Dépôt public créé et poussé : https://github.com/YannLf3/BetterLife. Licence MIT détectée, secret scanning + push protection actifs, wiki désactivé.
+- Étapes 4-5 faites par Yann. Vérifié dans les `.entitlements` : HealthKit (+ background delivery sur iOS) et App Group `group.com.yannleflohic.BetterLife` sur les 4 cibles. Cibles widgets nommées `BetterLifeWidgetsExtension` / `BetterLifeWatchWidgetsExtension`.
+- Avertissement « Your team has no devices… » = normal avec compte gratuit, disparaît une fois l'iPhone branché et choisi comme destination (schéma **BetterLife** + **iPhone de Yann**).
+- Créé `Packages/BetterLifeKit` (swift-tools 6.2, iOS/watchOS 27, macOS 27 pour tests en ligne de commande). `swift test` : 1 test vert.
+- À faire en début de Phase 1 : passer `SWIFT_VERSION` de 5.0 à 6.0 dans le projet (Xcode fermé). Isolation par défaut = MainActor (réglage Xcode 27).
 
 ## Problèmes connus / points ouverts
 

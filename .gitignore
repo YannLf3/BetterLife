@@ -1,0 +1,21 @@
+# macOS
+.DS_Store
+
+# Xcode : réglages perso et fichiers générés
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Package.resolved
+
+# Exports de données personnelles (santé) : ne jamais publier
+exports/
+*.betterlife.json
+*.csv

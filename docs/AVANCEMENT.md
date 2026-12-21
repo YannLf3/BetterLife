@@ -7,7 +7,7 @@
 
 - **Phase actuelle :** Phase 0, étapes 1 à 3 ✅ (Xcode, compte, projet créé). Étape 4 (ajout des 2 widgets) à faire par Yann.
 - **Prochaine action :** rouvrir `BetterLife/BetterLife.xcodeproj`, suivre `docs/PHASE0-GUIDE.md` étapes 4 et 5, puis revenir dans Claude Code.
-- **GitHub :** dépôt local prêt (branche `main`), pas encore poussé.
+- **GitHub :** https://github.com/YannLf3/BetterLife (public, MIT). Pousser après chaque commit si Yann le demande.
 - **En attente de validation :** plan Phase 1 (`docs/PHASE1-PLAN.md`).
 
 ## Tableau de bord
@@ -46,6 +46,7 @@
 - Étapes 2-3 faites par Yann. Projet créé par erreur dans `Documents/Marge/` : déplacé dans `BetterLife-appleWatch/BetterLife/`, dépôt Git auto d'Xcode supprimé.
 - Note : Xcode 27 crée la liste rapide « New Project » → passer par **Choose Template…** ; le projet est au nouveau format `project.xcproj`.
 - Dépôt Git initialisé à la racine + `.gitignore`, `LICENSE` (MIT), `README.md`. Premier commit.
+- Dépôt public créé et poussé : https://github.com/YannLf3/BetterLife. Licence MIT détectée, secret scanning + push protection actifs, wiki désactivé.
 
 ## Problèmes connus / points ouverts
 

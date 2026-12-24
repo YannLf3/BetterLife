@@ -30,13 +30,16 @@ private struct ScoreWidgetView: View {
 
     var body: some View {
         Group {
-            if family == .systemMedium {
-                MediumScoreView(snapshot: entry.snapshot, date: entry.date)
-            } else {
-                SmallScoreView(snapshot: entry.snapshot, date: entry.date)
+            switch family {
+            case .systemMedium: MediumScoreView(snapshot: entry.snapshot, date: entry.date)
+            case .accessoryCircular: CircularScoreView(snapshot: entry.snapshot, date: entry.date)
+            case .accessoryRectangular: RectangularScoreView(snapshot: entry.snapshot, date: entry.date)
+            case .accessoryInline: InlineScoreView(snapshot: entry.snapshot, date: entry.date)
+            default: SmallScoreView(snapshot: entry.snapshot, date: entry.date)
             }
         }
-        .containerBackground(.background, for: .widget)
+        .environment(\.colorScheme, .dark)
+        .containerBackground(Theme.background, for: .widget)
         .widgetURL(URL(string: "betterlife://score"))
     }
 }
@@ -46,6 +49,6 @@ struct ScoreWidget: Widget {
         StaticConfiguration(kind: "ScoreWidget", provider: ScoreProvider()) { ScoreWidgetView(entry: $0) }
             .configurationDisplayName("Score de forme")
             .description("Ton score du jour, le détail et la tendance.")
-            .supportedFamilies([.systemSmall, .systemMedium])
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }

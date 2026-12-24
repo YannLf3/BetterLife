@@ -27,12 +27,15 @@ public struct WorkoutPlan: Codable, Hashable, Sendable, Identifiable {
     public var name: String
     public var rounds: Int
     public var steps: [WorkoutStep]
+    /// Échauffement et retour au calme. `nil` = oui.
+    public var hasWarmup: Bool?
 
-    public init(id: UUID = UUID(), name: String, rounds: Int, steps: [WorkoutStep]) {
+    public init(id: UUID = UUID(), name: String, rounds: Int, steps: [WorkoutStep], hasWarmup: Bool? = nil) {
         self.id = id
         self.name = name
         self.rounds = rounds
         self.steps = steps
+        self.hasWarmup = hasWarmup
     }
 
     /// Une phase du lecteur de séance : un exercice ou un repos.
@@ -41,8 +44,12 @@ public struct WorkoutPlan: Codable, Hashable, Sendable, Identifiable {
             case exercise(WorkoutStep)
             case rest(seconds: Int)
         }
+        public enum Section: Hashable, Sendable { case warmup, main, cooldown }
         public var kind: Kind
         public var round: Int
+        public var section = Section.main
+
+        public var isRest: Bool { if case .rest = kind { true } else { false } }
 
         /// Durée imposée, ou `nil` si l'utilisateur valide lui-même (répétitions).
         public var duration: Int? {
@@ -64,7 +71,15 @@ public struct WorkoutPlan: Codable, Hashable, Sendable, Identifiable {
             }
         }
         if case .rest = result.last?.kind { result.removeLast() }
-        return result
+        guard hasWarmup ?? true, !result.isEmpty else { return result }
+        return Self.warmup.map { Phase(kind: .exercise($0), round: 1, section: .warmup) } + result
+            + Self.cooldown.map { Phase(kind: .exercise($0), round: rounds, section: .cooldown) }
+    }
+
+    private static let warmup = [("march", 40), ("arm-circles", 30), ("good-morning", 30)].map(fixedStep)
+    private static let cooldown = [("forward-fold", 30), ("quad-stretch", 40), ("child-pose", 40)].map(fixedStep)
+    private static func fixedStep(_ exercise: (String, Int)) -> WorkoutStep {
+        WorkoutStep(exerciseID: exercise.0, target: exercise.1, restSeconds: 0)
     }
 
     /// Estimation : 3 s par répétition.

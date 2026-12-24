@@ -2,7 +2,7 @@ import BetterLifeKit
 import SwiftUI
 
 struct WatchRootView: View {
-    enum Page: String { case score, workouts, water, habits }
+    enum Page: String { case score, workouts, water, mind, habits }
 
     @Environment(WatchModel.self) private var model
     @Environment(WorkoutManager.self) private var workout
@@ -17,6 +17,7 @@ struct WatchRootView: View {
                     ScorePage().tag(Page.score)
                     WorkoutsPage().tag(Page.workouts)
                     WaterPage().tag(Page.water)
+                    MindPage().tag(Page.mind)
                     HabitsPage().tag(Page.habits)
                 }
                 .tabViewStyle(.verticalPage)
@@ -51,7 +52,10 @@ struct ScorePage: View {
                     VStack(spacing: 10) {
                         ScoreBloom(score: snapshot.score).frame(width: 128, height: 128)
                         let caption = snapshot.caption(at: .now)
-                        if !caption.isEmpty { Text(caption).font(.caption2).foregroundStyle(.yellow) }
+                        if !caption.isEmpty { Text(caption).font(.caption2).foregroundStyle(Theme.mind) }
+                        if let title = model.payload.coachTitle {
+                            Label(title, systemImage: "sparkle").font(.system(.footnote, design: .rounded, weight: .bold)).foregroundStyle(Theme.load)
+                        }
                         Text(snapshot.score.explanation).font(.footnote).multilineTextAlignment(.center)
                         ForEach(SubscoreKind.allCases) { kind in
                             let value = snapshot.score.subscores[kind]
@@ -80,16 +84,26 @@ struct WorkoutsPage: View {
 
     var body: some View {
         NavigationStack {
-            List(model.payload.templates.filter { !$0.phases.isEmpty }) { plan in
-                Button { Task { await workout.start(plan, voice: model.payload.voiceEnabled) } } label: {
-                    VStack(alignment: .leading) {
-                        Text(plan.name).font(.headline)
-                        Text("\(plan.rounds) tour\(plan.rounds > 1 ? "s" : "") · env. \(plan.estimatedMinutes) min").font(.footnote).foregroundStyle(.secondary)
-                    }
-                }
+            List {
+                if let plan = model.payload.suggestedPlan, !plan.phases.isEmpty { Section("Conseillée") { row(plan) } }
+                Section("Toutes") { ForEach(model.payload.templates.filter { !$0.phases.isEmpty }) { row($0) } }
             }
             .overlay { if model.payload.templates.isEmpty { Text("Crée une séance sur ton iPhone.").multilineTextAlignment(.center) } }
             .navigationTitle("Séances")
+        }
+    }
+}
+
+private extension WorkoutsPage {
+    func row(_ plan: WorkoutPlan) -> some View {
+        Button { Task { await workout.start(plan, voice: model.payload.voiceEnabled) } } label: {
+            HStack {
+                ExerciseFigure(exerciseID: plan.steps.first?.exerciseID ?? "march", isAnimated: false).frame(width: 36)
+                VStack(alignment: .leading) {
+                    Text(plan.name).font(.system(.headline, design: .rounded))
+                    Text("\(plan.rounds) tour\(plan.rounds > 1 ? "s" : "") · \(plan.estimatedMinutes) min").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
         }
     }
 }
@@ -107,14 +121,14 @@ struct WaterPage: View {
                     Text(model.waterToday.french(2))
                 }
                 .gaugeStyle(.accessoryCircular)
-                .tint(.cyan)
+                .tint(Theme.water)
                 .scaleEffect(1.25)
                 .padding(.vertical, 8)
                 .accessibilityLabel("Eau : \(model.waterToday.french(2)) litres sur \(goal.french(2))")
                 Text("sur \(goal.french(2)) L").font(.footnote).foregroundStyle(.secondary)
                 Button("+25 cl", systemImage: "drop.fill") { Task { await model.addWater(0.25) } }
                     .buttonStyle(.borderedProminent)
-                    .tint(.cyan)
+                    .tint(Theme.water)
                     .accessibilityLabel("Ajouter 25 centilitres d'eau")
             }
             .navigationTitle("Eau")
@@ -140,7 +154,7 @@ struct HabitsPage: View {
                                 VStack(alignment: .leading) {
                                     Text(habit.name)
                                     Text("\(habit.value.french(1)) / \(habit.goal.french(1)) \(habit.unit)")
-                                        .font(.footnote).foregroundStyle(habit.isDone ? .green : .secondary)
+                                        .font(.footnote).foregroundStyle(habit.isDone ? Theme.load : .secondary)
                                 }
                             } icon: { Image(systemName: habit.symbol) }
                         }

@@ -18,7 +18,7 @@ final class BetterLife_Watch_AppUITests: XCTestCase {
     }
 
     @MainActor func testPages() {
-        for (page, text) in [("score", "Forme"), ("workouts", "Reprise en douceur"), ("water", "+25 cl"), ("habits", "Lecture")] {
+        for (page, text) in [("score", "Forme"), ("workouts", "Reprise en douceur"), ("water", "+25 cl"), ("mind", "Respirer"), ("habits", "Lecture")] {
             let app = launch(["-page", page])
             XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.waitForExistence(timeout: 30))
             capture(app, "watch-\(page)")
@@ -27,8 +27,14 @@ final class BetterLife_Watch_AppUITests: XCTestCase {
 
     @MainActor func testWorkout() {
         let app = launch(["-startWorkout", "YES"])
+        XCTAssertTrue(app.staticTexts["Échauffement"].waitForExistence(timeout: 30))
+        capture(app, "watch-echauffement")
+        app.swipeRight()
+        let skipWarmup = app.buttons["Passer l'échauffement"]
+        XCTAssertTrue(skipWarmup.waitForExistence(timeout: 5))
+        skipWarmup.tap()
         let done = app.buttons["Fait"]
-        XCTAssertTrue(done.waitForExistence(timeout: 30))
+        XCTAssertTrue(done.waitForExistence(timeout: 10))
         capture(app, "watch-exercice")
         done.tap()
         let skip = app.buttons["Passer"]

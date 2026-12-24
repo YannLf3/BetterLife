@@ -14,7 +14,9 @@ struct RootView: View {
             Tab("Réglages", systemImage: "gearshape", value: .settings) { SettingsView() }
         }
         .preferredColorScheme(.dark)
-        .fullScreenCover(isPresented: .constant(!model.settings.onboardingDone)) { OnboardingView() }
+        .fullScreenCover(isPresented: .constant(model.workout.stage != .idle)) { PlayerView().tint(Theme.sleep) }
+        .fullScreenCover(isPresented: .constant(!model.settings.onboardingDone)) { OnboardingView().tint(Theme.sleep) }
+        .tint(Theme.sleep)
         .alert("BetterLife", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("OK") {}
         } message: {
@@ -34,9 +36,12 @@ struct DemoBadge: View {
     var body: some View {
         if model.settings.demoMode {
             Label("DÉMO : données fictives", systemImage: "theatermasks.fill")
+                .labelStyle(.titleAndIcon)
                 .font(.footnote.weight(.semibold))
+                .foregroundStyle(.white)
+                .tint(.white)
                 .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(.yellow.opacity(0.25), in: .capsule)
+                .background(Theme.mind.opacity(0.25), in: .capsule)
         }
     }
 }

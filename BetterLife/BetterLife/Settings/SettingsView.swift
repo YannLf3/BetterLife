@@ -11,7 +11,7 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var model = model
         NavigationStack {
-            Form {
+            ThemedList {
                 Section("Objectifs") { GoalFields(settings: $model.settings) }
 
                 Section {
@@ -32,7 +32,14 @@ struct SettingsView: View {
 
                 ReminderSection(reminders: $model.settings.reminders)
 
-                Section("Séances") { Toggle("Annonces vocales sur la montre", isOn: $model.settings.voiceEnabled) }
+                Section {
+                    TrainingDaysPicker(days: $model.settings.trainingDays)
+                    Toggle("Annonces vocales", isOn: $model.settings.voiceEnabled)
+                } header: {
+                    Text("Jours de sport")
+                } footer: {
+                    Text("Le programme et le conseil du jour suivent ces jours.")
+                }
 
                 Section {
                     Button("Exporter mes données", systemImage: "square.and.arrow.up") {
@@ -48,7 +55,7 @@ struct SettingsView: View {
                 Section {
                     Toggle("Mode démo", isOn: $model.settings.demoMode)
                 } footer: {
-                    Text("Affiche 60 jours de données fictives. Tes vraies données ne sont pas touchées.")
+                    Text("Affiche des données fictives. Tes vraies données ne sont pas touchées.")
                 }
 
                 Section {
@@ -84,6 +91,29 @@ struct GoalFields: View {
     }
 }
 
+struct TrainingDaysPicker: View {
+    @Binding var days: Set<Int>
+
+    var body: some View {
+        HStack {
+            // Lundi (2) à dimanche (1).
+            ForEach([2, 3, 4, 5, 6, 7, 1], id: \.self) { day in
+                let isOn = days.contains(day)
+                Button { if isOn { days.remove(day) } else { days.insert(day) } } label: {
+                    Text(["D", "L", "M", "M", "J", "V", "S"][day - 1])
+                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                        .foregroundStyle(isOn ? .black : .secondary)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .background(isOn ? AnyShapeStyle(Theme.load.gradient) : AnyShapeStyle(.white.opacity(0.08)), in: .rect(cornerRadius: 12))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"][day - 1])
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+        }
+    }
+}
+
 private struct ReminderSection: View {
     @Binding var reminders: ReminderSettings
     @State private var isDenied = false
@@ -100,6 +130,8 @@ private struct ReminderSection: View {
             if reminders.bedtimeEnabled { DatePicker("Heure du rappel", selection: time($reminders.bedtimeMinutes), displayedComponents: .hourAndMinute) }
             Toggle("Noter mon humeur le soir", isOn: $reminders.moodEnabled)
             if reminders.moodEnabled { DatePicker("Heure du rappel", selection: time($reminders.moodMinutes), displayedComponents: .hourAndMinute) }
+            Toggle("Séance prévue", isOn: $reminders.workoutEnabled)
+            if reminders.workoutEnabled { DatePicker("Heure du rappel", selection: time($reminders.workoutMinutes), displayedComponents: .hourAndMinute) }
             Toggle("Bilan du lundi", isOn: $reminders.weeklyReportEnabled)
         } header: {
             Text("Rappels")
@@ -111,7 +143,7 @@ private struct ReminderSection: View {
             }
         }
         .onChange(of: reminders) {
-            guard reminders.waterEnabled || reminders.bedtimeEnabled || reminders.moodEnabled || reminders.weeklyReportEnabled else { return }
+            guard reminders.waterEnabled || reminders.bedtimeEnabled || reminders.moodEnabled || reminders.workoutEnabled || reminders.weeklyReportEnabled else { return }
             Task { isDenied = !(await NotificationScheduler.requestAuthorization()) }
         }
     }

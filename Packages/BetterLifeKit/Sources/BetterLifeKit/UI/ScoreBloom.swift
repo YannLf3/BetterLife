@@ -65,14 +65,16 @@ public struct ScoreBloom: View {
 }
 
 /// Goutte arrondie dont la pointe regarde le centre. 0 = haut gauche, 1 = haut droite, 2 = bas gauche, 3 = bas droite.
-struct Petal: Shape {
+public struct Petal: Shape {
     /// Distance du centre à la pointe d'un pétale, en part de la largeur totale (diamètre).
     static let reach: CGFloat = 1.22
 
     let index: Int
     let gap: CGFloat
 
-    func path(in rect: CGRect) -> Path {
+    public init(index: Int, gap: CGFloat) { self.index = index; self.gap = gap }
+
+    public func path(in rect: CGRect) -> Path {
         let side = (rect.width - gap) / 2
         let round = side / 2, tip = side * 0.12
         let isRight = index % 2 == 1, isBottom = index >= 2

@@ -1,28 +1,27 @@
-import BetterLifeKit
+#if os(iOS) || os(watchOS)
 import Foundation
 import HealthKit
 import Observation
-import WatchKit
 
-/// Déroule une séance guidée et l'enregistre dans Santé.
-@Observable
-final class WorkoutManager: NSObject {
-    static let shared = WorkoutManager()
+/// Déroule une séance guidée et l'enregistre dans Santé. Partagé par l'iPhone et la montre.
+@MainActor @Observable
+public final class WorkoutManager: NSObject {
+    public static let shared = WorkoutManager()
 
-    enum Stage { case idle, running, saving, summary }
+    public enum Stage: Sendable { case idle, running, saving, summary }
 
-    private(set) var stage = Stage.idle
-    private(set) var plan: WorkoutPlan?
-    private(set) var phases: [WorkoutPlan.Phase] = []
-    private(set) var index = 0
-    private(set) var isPaused = false
+    public private(set) var stage = Stage.idle
+    public private(set) var plan: WorkoutPlan?
+    public private(set) var phases: [WorkoutPlan.Phase] = []
+    public private(set) var index = 0
+    public private(set) var isPaused = false
     /// Secondes restantes pour une phase minutée.
-    private(set) var remaining: Int?
-    private(set) var heartRate: Double?
-    private(set) var calories = 0.0
-    private(set) var savedInHealth = false
-    var results: [StepResult] = []
-    var isVoiceEnabled = true
+    public private(set) var remaining: Int?
+    public private(set) var heartRate: Double?
+    public private(set) var calories = 0.0
+    public private(set) var savedInHealth = false
+    public var results: [StepResult] = []
+    public var isVoiceEnabled = true
 
     @ObservationIgnored private var session: HKWorkoutSession?
     @ObservationIgnored private var builder: HKLiveWorkoutBuilder?
@@ -34,17 +33,21 @@ final class WorkoutManager: NSObject {
     @ObservationIgnored private var pausedTotal: TimeInterval = 0
     @ObservationIgnored private var duration: TimeInterval = 0
     @ObservationIgnored private var workoutID: UUID?
+    /// Mode démo : rien n'est écrit dans Santé.
+    @ObservationIgnored public var isDemo: () -> Bool = { false }
+    /// Appelé quand l'utilisateur enregistre le résumé.
+    @ObservationIgnored public var onFinish: (WorkoutResult) -> Void = { _ in }
     @ObservationIgnored private let speaker = Speaker()
 
-    var phase: WorkoutPlan.Phase? { phases.indices.contains(index) ? phases[index] : nil }
+    public var phase: WorkoutPlan.Phase? { phases.indices.contains(index) ? phases[index] : nil }
 
-    var nextExercise: WorkoutStep? {
+    public var nextExercise: WorkoutStep? {
         phases.dropFirst(index + 1).lazy.compactMap { if case .exercise(let step) = $0.kind { step } else { nil } }.first
     }
 
     // MARK: Déroulé
 
-    func start(_ plan: WorkoutPlan, voice: Bool) async {
+    public func start(_ plan: WorkoutPlan, voice: Bool) async {
         guard stage == .idle, !plan.phases.isEmpty else { return }
         self.plan = plan
         phases = plan.phases
@@ -62,7 +65,7 @@ final class WorkoutManager: NSObject {
         stage = .running
         await startHealthSession()
         guard stage == .running else { return }
-        WKInterfaceDevice.current().play(.start)
+        Haptics.play(.start)
         beginPhase()
         ticker = Task { [weak self] in
             while !Task.isCancelled {
@@ -93,13 +96,14 @@ final class WorkoutManager: NSObject {
         let left = max(0, Int(phaseEnd.timeIntervalSinceNow.rounded(.up)))
         guard left != remaining else { return }
         remaining = left
-        if left == 0 { advance(completed: true) } else if left <= 3 { WKInterfaceDevice.current().play(.click) }
+        if left == 0 { advance(completed: true) } else if left <= 3 { Haptics.play(.click) }
     }
 
     /// - `completed` : « Fait » ou minuteur terminé. Sinon l'étape est passée.
-    func advance(completed: Bool) {
+    public func advance(completed: Bool) {
         guard stage == .running, let phase else { return }
-        if case .exercise(let step) = phase.kind {
+        // L'échauffement et le retour au calme ne comptent pas dans les résultats.
+        if phase.section == .main, case .exercise(let step) = phase.kind {
             // Exercice minuté passé avant la fin : on garde le temps réellement tenu.
             let done = completed ? step.target : phase.duration == nil ? 0 : max(0, step.target - (remaining ?? step.target))
             results.append(StepResult(stepID: step.id, exerciseID: step.exerciseID, round: phase.round, target: step.target, done: done))
@@ -109,12 +113,25 @@ final class WorkoutManager: NSObject {
         if index >= phases.count {
             Task { await finish() }
         } else {
-            WKInterfaceDevice.current().play(phases[index].isRest ? .stop : .start)
+            Haptics.play(phases[index].isRest ? .stop : .start)
             beginPhase()
         }
     }
 
-    func togglePause() {
+    /// Saute tout l'échauffement (ou le retour au calme).
+    public func skipSection() {
+        guard stage == .running, let section = phase?.section, section != .main else { return }
+        if isPaused { togglePause() }
+        index = phases[index...].firstIndex { $0.section != section } ?? phases.count
+        if index >= phases.count {
+            Task { await finish() }
+        } else {
+            Haptics.play(.start)
+            beginPhase()
+        }
+    }
+
+    public func togglePause() {
         guard stage == .running else { return }
         isPaused.toggle()
         if isPaused {
@@ -131,7 +148,7 @@ final class WorkoutManager: NSObject {
         }
     }
 
-    func finish() async {
+    public func finish() async {
         guard stage == .running else { return }
         stage = .saving
         ticker?.cancel()
@@ -140,7 +157,7 @@ final class WorkoutManager: NSObject {
         if let pauseStart { pausedTotal += Date.now.timeIntervalSince(pauseStart) }
         duration = max(0, Date.now.timeIntervalSince(startDate) - pausedTotal)
         fillMissingRounds()
-        WKInterfaceDevice.current().play(.success)
+        Haptics.play(.success)
         if isVoiceEnabled, index >= phases.count { speaker.say("Séance terminée, bravo !") }
         await endHealthSession(discard: results.allSatisfy { $0.done == 0 })
         if results.allSatisfy({ $0.done == 0 }) { reset() } else { stage = .summary }
@@ -157,11 +174,11 @@ final class WorkoutManager: NSObject {
         }
     }
 
-    func saveSummary(feeling: Int) {
+    public func saveSummary(feeling: Int) {
         guard stage == .summary, let plan else { return }
-        WatchModel.shared.send(.workout(WorkoutResult(date: startDate, planID: plan.id, planName: plan.name, durationSeconds: duration,
-                                                      steps: results, feeling: feeling, healthKitID: workoutID)))
-        WKInterfaceDevice.current().play(.success)
+        onFinish(WorkoutResult(date: startDate, planID: plan.id, planName: plan.name, durationSeconds: duration,
+                               steps: results, feeling: feeling, healthKitID: workoutID))
+        Haptics.play(.success)
         reset()
     }
 
@@ -175,9 +192,23 @@ final class WorkoutManager: NSObject {
 
     // MARK: Santé
 
+    /// Pas de séance en direct (possible sur iPhone) : on l'enregistre une fois terminée.
+    private func saveWithoutSession() async {
+        let configuration = HKWorkoutConfiguration()
+        configuration.activityType = .functionalStrengthTraining
+        configuration.locationType = .indoor
+        let builder = HKWorkoutBuilder(healthStore: HealthKitService.shared.store, configuration: configuration, device: .local())
+        do {
+            try await builder.beginCollection(at: startDate)
+            try await builder.endCollection(at: startDate.addingTimeInterval(duration))
+            workoutID = try await builder.finishWorkout()?.uuid
+            savedInHealth = workoutID != nil
+        } catch { savedInHealth = false }
+    }
+
     /// La séance reste faisable si Santé refuse : elle n'y sera simplement pas enregistrée.
     private func startHealthSession() async {
-        guard !WatchModel.shared.payload.isDemo else { return }
+        guard !isDemo() else { return }
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .functionalStrengthTraining
         configuration.locationType = .indoor
@@ -203,7 +234,10 @@ final class WorkoutManager: NSObject {
             session = nil
             builder = nil
         }
-        guard let session, let builder else { return }
+        guard let session, let builder else {
+            if !discard, !isDemo() { await saveWithoutSession() }
+            return
+        }
         session.end()
         if discard { return builder.discardWorkout() }
         do {
@@ -217,9 +251,9 @@ final class WorkoutManager: NSObject {
 }
 
 extension WorkoutManager: HKLiveWorkoutBuilderDelegate {
-    nonisolated func workoutBuilderDidCollectEvent(_ workoutBuilder: HKLiveWorkoutBuilder) {}
+    public nonisolated func workoutBuilderDidCollectEvent(_ workoutBuilder: HKLiveWorkoutBuilder) {}
 
-    nonisolated func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {
+    public nonisolated func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {
         let bpm = workoutBuilder.statistics(for: HKQuantityType(.heartRate))?.mostRecentQuantity()?
             .doubleValue(for: .count().unitDivided(by: .minute()))
         let energy = workoutBuilder.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie())
@@ -229,7 +263,4 @@ extension WorkoutManager: HKLiveWorkoutBuilderDelegate {
         }
     }
 }
-
-extension WorkoutPlan.Phase {
-    var isRest: Bool { if case .rest = kind { true } else { false } }
-}
+#endif

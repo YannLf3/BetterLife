@@ -50,14 +50,17 @@ public struct Adjustment: Codable, Hashable, Sendable, Identifiable {
     public var planName: String
     public var from: Int
     public var to: Int
+    /// Exercice plus dur qui remplace l'ancien.
+    public var newExerciseID: String?
 
-    public init(id: UUID = UUID(), date: Date, exerciseID: String, planName: String, from: Int, to: Int) {
+    public init(id: UUID = UUID(), date: Date, exerciseID: String, planName: String, from: Int, to: Int, newExerciseID: String? = nil) {
         self.id = id
         self.date = date
         self.exerciseID = exerciseID
         self.planName = planName
         self.from = from
         self.to = to
+        self.newExerciseID = newExerciseID
     }
 }
 
@@ -90,6 +93,15 @@ public enum ProgressionEngine {
                 // Si la séance a été modifiée depuis, on ne touche pas à la nouvelle cible.
                 let step = plan.steps[index]
                 guard sets.contains(where: { $0.stepID == step.id && $0.target == step.target }) else { continue }
+                if direction == 1, step.target >= masteredTarget(exercise.kind),
+                   let harder = ExerciseLibrary.harder(than: exerciseID),
+                   !plan.steps.contains(where: { $0.exerciseID == harder.id }) {
+                    plan.steps[index].exerciseID = harder.id
+                    plan.steps[index].target = harder.defaultTarget
+                    adjustments.append(Adjustment(date: result.date, exerciseID: exerciseID, planName: plan.name,
+                                                  from: step.target, to: harder.defaultTarget, newExerciseID: harder.id))
+                    continue
+                }
                 let new = newTarget(step.target, kind: exercise.kind, direction: direction, easy: result.feeling <= 2)
                 guard new != step.target else { continue }
                 plan.steps[index].target = new
@@ -98,6 +110,9 @@ public enum ProgressionEngine {
         }
         return (plan, adjustments)
     }
+
+    /// À partir de cette cible, on propose une variante plus dure plutôt que d'allonger la série.
+    static func masteredTarget(_ kind: Exercise.Kind) -> Int { kind == .reps ? 15 : 60 }
 
     static func newTarget(_ target: Int, kind: Exercise.Kind, direction: Int, easy: Bool) -> Int {
         switch kind {

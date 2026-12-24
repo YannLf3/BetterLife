@@ -25,6 +25,8 @@ final class WatchModel: NSObject, WCSessionDelegate {
             payload.isDemo = true
             payload.snapshot = .placeholder
             payload.snapshot?.isDemo = true
+            payload.suggestedPlan = DefaultPlans.all[0]
+            payload.coachTitle = "C'est le bon jour"
             payload.habits = [.init(id: UUID(), name: "Lecture", symbol: "book.fill", isBoolean: false, goal: 20, unit: "min", value: 5),
                               .init(id: UUID(), name: "Marche", symbol: "figure.walk", isBoolean: true, goal: 1, unit: "", value: 1)]
             waterToday = 1.25
@@ -33,6 +35,8 @@ final class WatchModel: NSObject, WCSessionDelegate {
     }
 
     func activate() {
+        WorkoutManager.shared.isDemo = { WatchModel.shared.payload.isDemo }
+        WorkoutManager.shared.onFinish = { WatchModel.shared.send(.workout($0)) }
         guard WCSession.isSupported(), !isUITest else { return }
         WCSession.default.delegate = self
         WCSession.default.activate()
@@ -42,7 +46,7 @@ final class WatchModel: NSObject, WCSessionDelegate {
         payload.resetIfNewDay()
         guard !isUITest else { return }
         // Sans effet visible si tout a déjà été demandé.
-        try? await HealthKitService.shared.requestAuthorization(includeWorkouts: true)
+        try? await HealthKitService.shared.requestAuthorization()
         await refreshWater()
     }
 
@@ -57,6 +61,22 @@ final class WatchModel: NSObject, WCSessionDelegate {
         } catch {
             errorMessage = "Eau non enregistrée. Autorise BetterLife à écrire dans Santé."
         }
+    }
+
+    func saveMood(_ valence: Double) async {
+        guard !payload.isDemo else { return }
+        do {
+            try await HealthKitService.shared.saveMood(MoodEntry(valence: valence, labels: [], causes: []))
+            Haptics.play(.success)
+        } catch { errorMessage = "Humeur non enregistrée. Autorise BetterLife à écrire dans Santé." }
+    }
+
+    func saveBreathing(start: Date, end: Date) async {
+        guard !payload.isDemo, end.timeIntervalSince(start) >= 30 else { return }
+        do {
+            try await HealthKitService.shared.saveMindfulSession(start: start, end: end)
+            Haptics.play(.success)
+        } catch { errorMessage = "Respiration non enregistrée. Autorise BetterLife à écrire dans Santé." }
     }
 
     private func refreshWater() async {

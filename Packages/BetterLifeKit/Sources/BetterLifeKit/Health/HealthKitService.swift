@@ -24,21 +24,23 @@ public final class HealthKitService: Sendable {
 
     public var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
 
-    /// iPhone : n'écrit que l'eau. La montre écrit aussi les séances.
-    public func requestAuthorization(includeWorkouts: Bool) async throws {
+    public func requestAuthorization() async throws {
         guard isAvailable else { return }
-        var share: Set<HKSampleType> = [HKQuantityType(.dietaryWater)]
-        if includeWorkouts {
-            share.formUnion([HKObjectType.workoutType(), HKQuantityType(.activeEnergyBurned), HKQuantityType(.heartRate)])
-        }
+        let share: Set<HKSampleType> = [
+            HKQuantityType(.dietaryWater), HKObjectType.stateOfMindType(), HKCategoryType(.mindfulSession),
+            HKObjectType.workoutType(), HKQuantityType(.activeEnergyBurned), HKQuantityType(.heartRate)
+        ]
         try await store.requestAuthorization(toShare: share, read: Self.readTypes)
     }
 
     // MARK: Eau
 
-    public func addWater(liters: Double, date: Date = .now) async throws {
+    /// `id` : Santé remplace au lieu d'ajouter si le même verre est enregistré deux fois.
+    public func addWater(liters: Double, date: Date = .now, id: UUID = UUID()) async throws {
         let quantity = HKQuantity(unit: .liter(), doubleValue: liters)
-        try await store.save(HKQuantitySample(type: HKQuantityType(.dietaryWater), quantity: quantity, start: date, end: date))
+        try await store.save(HKQuantitySample(type: HKQuantityType(.dietaryWater), quantity: quantity, start: date, end: date, metadata: [
+            HKMetadataKeySyncIdentifier: id.uuidString, HKMetadataKeySyncVersion: 1
+        ]))
     }
 
     public func waterToday() async throws -> Double {
@@ -48,6 +50,40 @@ public final class HealthKitService: Sendable {
 
     public func waterByDay(since start: Date) async throws -> [Date: Double] {
         try await daily(.dietaryWater, unit: .liter(), options: .cumulativeSum, from: start)
+    }
+
+    // MARK: Mental
+
+    public func saveMood(_ entry: MoodEntry) async throws {
+        try await store.save(HKStateOfMind(date: entry.date, kind: .momentaryEmotion, valence: entry.valence.clamped(-1...1),
+                                           labels: entry.labels.compactMap { name in HKStateOfMind.Label.french.first { $0.1 == name }?.0 },
+                                           associations: entry.causes.compactMap { name in HKStateOfMind.Association.french.first { $0.1 == name }?.0 }))
+    }
+
+    public func saveMindfulSession(start: Date, end: Date) async throws {
+        try await store.save(HKCategorySample(type: HKCategoryType(.mindfulSession), value: HKCategoryValue.notApplicable.rawValue, start: start, end: end))
+    }
+
+    // MARK: Sommeil
+
+    /// Phases d'une nuit, pour le jour du réveil.
+    public func sleepSegments(for day: Date) async throws -> [SleepSegment] {
+        let calendar = Calendar.betterLife
+        let samples = try await categorySamples(.sleepAnalysis, from: calendar.day(-1, from: day).addingTimeInterval(18 * 3600),
+                                                to: calendar.startOfDay(for: day).addingTimeInterval(18 * 3600))
+        return samples.compactMap(Self.segment)
+    }
+
+    private static func segment(_ sample: HKCategorySample) -> SleepSegment? {
+        let stage: SleepStage
+        switch HKCategoryValueSleepAnalysis(rawValue: sample.value) {
+        case .awake: stage = .awake
+        case .asleepREM: stage = .rem
+        case .asleepCore: stage = .core
+        case .asleepDeep: stage = .deep
+        default: return nil
+        }
+        return SleepSegment(stage: stage, interval: DateInterval(start: sample.startDate, end: sample.endDate))
     }
 
     // MARK: Historique
@@ -70,10 +106,14 @@ public final class HealthKitService: Sendable {
         async let water = waterByDay(since: start)
 
         let asleep = HKCategoryValueSleepAnalysis.allAsleepValues.map(\.rawValue)
-        let nights = SleepAnalyzer.nights(try await sleepSamples.filter { asleep.contains($0.value) }
+        let sleep = try await sleepSamples
+        let segments = Dictionary(grouping: sleep.compactMap(Self.segment)) { calendar.startOfDay(for: $0.interval.start) }
+        let nights = SleepAnalyzer.nights(sleep.filter { asleep.contains($0.value) }
             .map { DateInterval(start: $0.startDate, end: $0.endDate) })
         let hrv = try await hrvSamples.map { ($0.startDate, $0.quantity.doubleValue(for: .secondUnit(with: .milli))) }
-        let moodPoints = try await moods.map { ($0.endDate, $0.valence) }
+        let moodSamples = try await moods
+        let moodPoints = moodSamples.map { ($0.endDate, $0.valence) }
+        let moodSamplesByDay = Dictionary(grouping: moodSamples) { calendar.startOfDay(for: $0.endDate) }
         let workoutsByDay = Dictionary(grouping: try await workouts) { calendar.startOfDay(for: $0.startDate) }
         let mindfulByDay = Dictionary(grouping: try await mindfulSamples) { calendar.startOfDay(for: $0.startDate) }
         let effortList = try await efforts
@@ -94,6 +134,18 @@ public final class HealthKitService: Sendable {
                 metrics.bedtimeMinutes = night.main.start.timeIntervalSince(day) / 60
                 metrics.wakeMinutes = night.main.end.timeIntervalSince(day) / 60
                 metrics.hrv = nearbyHRV.filter { night.main.contains($0.0) }.map(\.1).mean
+            }
+            if let night = nights[day] {
+                let nearby = (segments[calendar.day(-1, from: day)] ?? []) + (segments[day] ?? [])
+                let stages = SleepAnalyzer.stageHours(nearby, during: night.main)
+                metrics.deepHours = stages[.deep]
+                metrics.remHours = stages[.rem]
+                metrics.coreHours = stages[.core]
+                metrics.awakeHours = stages[.awake]
+            }
+            if let entries = moodSamplesByDay[day] {
+                metrics.moodLabels = entries.flatMap(\.labels).compactMap { label in HKStateOfMind.Label.french.first { $0.0 == label }?.1 }
+                metrics.moodCauses = entries.flatMap(\.associations).compactMap { cause in HKStateOfMind.Association.french.first { $0.0 == cause }?.1 }
             }
             if metrics.hrv == nil {
                 // Montre non portée la nuit : on prend les mesures d'avant 10 h.
@@ -163,12 +215,12 @@ public final class HealthKitService: Sendable {
 
     // MARK: Requêtes
 
-    private func predicate(from start: Date) -> NSPredicate {
-        HKQuery.predicateForSamples(withStart: start, end: nil)
+    private func predicate(from start: Date, to end: Date? = nil) -> NSPredicate {
+        HKQuery.predicateForSamples(withStart: start, end: end)
     }
 
-    private func categorySamples(_ id: HKCategoryTypeIdentifier, from start: Date) async throws -> [HKCategorySample] {
-        try await HKSampleQueryDescriptor(predicates: [.categorySample(type: HKCategoryType(id), predicate: predicate(from: start))],
+    private func categorySamples(_ id: HKCategoryTypeIdentifier, from start: Date, to end: Date? = nil) async throws -> [HKCategorySample] {
+        try await HKSampleQueryDescriptor(predicates: [.categorySample(type: HKCategoryType(id), predicate: predicate(from: start, to: end))],
                                           sortDescriptors: [SortDescriptor(\.startDate)]).result(for: store)
     }
 
@@ -201,6 +253,67 @@ public final class HealthKitService: Sendable {
             if let quantity { result[calendar.startOfDay(for: statistics.startDate)] = quantity.doubleValue(for: unit) }
         }
         return result
+    }
+}
+
+extension HKStateOfMind.Label {
+    /// Même ordre et mêmes textes que `MoodEntry.allLabels`.
+    static let french: [(HKStateOfMind.Label, String)] = [
+        (.amazed, "Émerveillé"), (.amused, "Amusé"), (.angry, "En colère"), (.anxious, "Anxieux"), (.ashamed, "Honteux"), (.brave, "Courageux"),
+        (.calm, "Calme"), (.content, "Content"), (.disappointed, "Déçu"), (.discouraged, "Découragé"), (.disgusted, "Dégoûté"),
+        (.embarrassed, "Gêné"), (.excited, "Enthousiaste"), (.frustrated, "Frustré"), (.grateful, "Reconnaissant"), (.guilty, "Coupable"),
+        (.happy, "Heureux"), (.hopeless, "Désespéré"), (.irritated, "Irrité"), (.jealous, "Jaloux"), (.joyful, "Joyeux"), (.lonely, "Seul"),
+        (.passionate, "Passionné"), (.peaceful, "Apaisé"), (.proud, "Fier"), (.relieved, "Soulagé"), (.sad, "Triste"), (.scared, "Effrayé"),
+        (.stressed, "Stressé"), (.surprised, "Surpris"), (.worried, "Inquiet"), (.annoyed, "Agacé"), (.confident, "Confiant"),
+        (.drained, "Vidé"), (.hopeful, "Plein d'espoir"), (.indifferent, "Indifférent"), (.overwhelmed, "Débordé"), (.satisfied, "Satisfait")
+    ]
+}
+
+extension HKStateOfMind.Association {
+    static let french: [(HKStateOfMind.Association, String)] = [
+        (.community, "Communauté"), (.currentEvents, "Actualité"), (.dating, "Rencontres"), (.education, "Études"), (.family, "Famille"),
+        (.fitness, "Sport"), (.friends, "Amis"), (.health, "Santé"), (.hobbies, "Loisirs"), (.identity, "Identité"), (.money, "Argent"),
+        (.partner, "Couple"), (.selfCare, "Temps pour soi"), (.spirituality, "Spiritualité"), (.tasks, "Tâches"), (.travel, "Voyage"),
+        (.work, "Travail"), (.weather, "Météo")
+    ]
+}
+
+public extension SportSession {
+    init(_ workout: HKWorkout) {
+        let (name, symbol) = Self.kind(workout.workoutActivityType)
+        self.init(id: workout.uuid, date: workout.startDate, minutes: workout.duration / 60, name: name, symbol: symbol,
+                  calories: workout.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie()))
+    }
+
+    private static func kind(_ type: HKWorkoutActivityType) -> (String, String) {
+        switch type {
+        case .badminton: ("Badminton", "figure.badminton")
+        case .cycling: ("Vélo", "figure.outdoor.cycle")
+        case .running: ("Course", "figure.run")
+        case .walking: ("Marche", "figure.walk")
+        case .hiking: ("Randonnée", "figure.hiking")
+        case .swimming: ("Natation", "figure.pool.swim")
+        case .traditionalStrengthTraining: ("Musculation", "dumbbell.fill")
+        case .functionalStrengthTraining: ("Renforcement", "figure.strengthtraining.functional")
+        case .coreTraining: ("Abdos et gainage", "figure.core.training")
+        case .highIntensityIntervalTraining: ("Fractionné", "figure.highintensity.intervaltraining")
+        case .mixedCardio: ("Cardio", "figure.mixed.cardio")
+        case .rowing: ("Rameur", "figure.indoor.rowing")
+        case .elliptical: ("Elliptique", "figure.elliptical")
+        case .stairClimbing: ("Escaliers", "figure.stairs")
+        case .yoga: ("Yoga", "figure.yoga")
+        case .pilates: ("Pilates", "figure.pilates")
+        case .flexibility: ("Souplesse", "figure.flexibility")
+        case .cooldown: ("Retour au calme", "figure.cooldown")
+        case .tennis: ("Tennis", "figure.tennis")
+        case .tableTennis: ("Tennis de table", "figure.table.tennis")
+        case .squash: ("Squash", "figure.squash")
+        case .soccer: ("Football", "figure.indoor.soccer")
+        case .basketball: ("Basket", "figure.basketball")
+        case .climbing: ("Escalade", "figure.climbing")
+        case .cardioDance, .socialDance: ("Danse", "figure.dance")
+        default: ("Sport", "figure.mixed.cardio")
+        }
     }
 }
 #endif

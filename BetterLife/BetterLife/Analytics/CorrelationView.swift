@@ -23,7 +23,7 @@ struct CorrelationView: View {
 
     var body: some View {
         let pairs = pairs
-        List {
+        ThemedList {
             Section {
                 Picker("Comparer", selection: $first) { options }
                 Picker("Avec", selection: $second) { options }
@@ -37,7 +37,7 @@ struct CorrelationView: View {
                         Text(correlation.sentence).font(.headline)
                         Text("r = \(correlation.coefficient.french(2)) sur \(correlation.count) jours").foregroundStyle(.secondary)
                     }
-                    Chart(pairs) { PointMark(x: .value(first.title, $0.x), y: .value(second.title, $0.y)).opacity(0.7) }
+                    Chart(pairs) { PointMark(x: .value(first.title, $0.x), y: .value(second.title, $0.y)).foregroundStyle(second.color).opacity(0.8) }
                         .chartXScale(domain: .automatic(includesZero: false))
                         .chartYScale(domain: .automatic(includesZero: false))
                         .chartXAxisLabel("\(first.title) (\(first.unit))")

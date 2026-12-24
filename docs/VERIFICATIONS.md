@@ -19,3 +19,17 @@
 
 ## Au bout de 7 jours
 - [ ] Relancer depuis Xcode **sans supprimer l'app** : les données doivent être conservées.
+
+## Phase 4 (nouvelle version)
+
+Avant d'installer : **Réglages > Exporter mes données** dans l'app actuelle. La base de données change.
+
+- [ ] Au premier lancement, iPhone et montre redemandent l'accès à Santé (humeur, pleine conscience, séances) : tout accepter.
+- [ ] Phases de sommeil : comparer une nuit avec l'app Santé.
+- [ ] Noter une humeur, puis la retrouver dans Santé.
+- [ ] Respiration sur la montre : vibration à chaque changement de souffle, minutes dans Santé.
+- [ ] Séance sur l'iPhone : voix, vibrations, puis séance présente dans Santé.
+- [ ] Séance sur la montre : personnage fluide, échauffement, puis historique sur l'iPhone.
+- [ ] Widget Eau : appuyer sur « 25 cl », ouvrir l'app, vérifier qu'un seul verre est dans Santé.
+- [ ] Widgets de l'écran verrouillé (score rond, rectangulaire, en ligne, eau).
+- [ ] Siri : « Ajoute un verre d'eau dans BetterLife », « Mon score BetterLife », « Commence ma séance dans BetterLife ».

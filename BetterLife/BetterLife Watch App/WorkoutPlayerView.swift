@@ -18,7 +18,7 @@ struct WorkoutPlayerView: View {
         if let phase = workout.phase {
             VStack(spacing: 4) {
                 HStack {
-                    Text("Tour \(phase.round)/\(workout.plan?.rounds ?? 1)")
+                    Text(phase.section == .warmup ? "Échauffement" : phase.section == .cooldown ? "Retour au calme" : "Tour \(phase.round)/\(workout.plan?.rounds ?? 1)")
                     if let heartRate = workout.heartRate {
                         Label("\(Int(heartRate))", systemImage: "heart.fill").foregroundStyle(.red)
                             .accessibilityLabel("\(Int(heartRate)) battements par minute")
@@ -29,12 +29,18 @@ struct WorkoutPlayerView: View {
 
                 switch phase.kind {
                 case .exercise(let step):
-                    Image(systemName: step.exercise?.symbol ?? "figure.run").font(.system(size: 34)).foregroundStyle(.green).accessibilityHidden(true)
-                    Text(step.exercise?.name ?? "").font(.headline).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(workout.remaining.map(clock) ?? "× \(step.target)")
-                        .font(.system(.largeTitle, design: .rounded, weight: .bold)).monospacedDigit()
+                    HStack(spacing: 6) {
+                        // Taille fixe : sinon le texte et les boutons prennent toute la place.
+                        ExerciseFigure(exerciseID: step.exerciseID, color: phase.section == .main ? Theme.load : Theme.mind).frame(width: 78, height: 78)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(step.exercise?.name ?? "").font(.system(.headline, design: .rounded)).lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
+                            Text(workout.remaining.map(clock) ?? "× \(step.target)")
+                                .font(.system(.title, design: .rounded, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 case .rest:
-                    Text("Repos").font(.headline).foregroundStyle(.cyan)
+                    Text("Repos").font(.headline).foregroundStyle(Theme.water)
                     Text(clock(workout.remaining ?? 0)).font(.system(size: 50, weight: .bold, design: .rounded)).monospacedDigit()
                 }
                 if let next = workout.nextExercise {
@@ -42,9 +48,9 @@ struct WorkoutPlayerView: View {
                 }
                 Spacer(minLength: 0)
                 if workout.isPaused {
-                    Button("Reprendre", systemImage: "play.fill") { workout.togglePause() }.tint(.green)
+                    Button("Reprendre", systemImage: "play.fill") { workout.togglePause() }.tint(Theme.load)
                 } else if phase.duration == nil {
-                    Button("Fait", systemImage: "checkmark") { workout.advance(completed: true) }.tint(.green)
+                    Button("Fait", systemImage: "checkmark") { workout.advance(completed: true) }.tint(Theme.load)
                 } else {
                     Button("Passer", systemImage: "forward.fill") { workout.advance(completed: false) }
                 }
@@ -62,6 +68,9 @@ struct WorkoutPlayerView: View {
                     if !workout.isPaused { page = 1 }
                 }
                 .tint(.yellow)
+                if let section = workout.phase?.section, section != .main {
+                    Button(section == .warmup ? "Passer l'échauffement" : "Passer le retour au calme", systemImage: "forward.end.fill") { workout.skipSection() }
+                }
                 Button("Passer l'étape", systemImage: "forward.fill") { workout.advance(completed: false) }
                 Toggle("Voix", isOn: $workout.isVoiceEnabled)
                 Button("Terminer", systemImage: "xmark") { Task { await workout.finish() } }.tint(.red)
@@ -93,14 +102,14 @@ struct WorkoutSummaryView: View {
                         Stepper(value: $step.done, in: 0...600, step: exercise?.kind == .duration ? 5 : 1) {
                             VStack {
                                 Text(exercise?.name ?? "").font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
-                                Text("\(step.done)/\(step.target)").foregroundStyle(step.done >= step.target ? .green : .orange)
+                                Text("\(step.done)/\(step.target)").foregroundStyle(step.done >= step.target ? Theme.load : Theme.mind)
                                 Text("tour \(step.round)").font(.caption2).foregroundStyle(.secondary)
                             }
                         }
                     }
                 }
                 Section {
-                    Button("Enregistrer") { workout.saveSummary(feeling: feeling) }.tint(.green)
+                    Button("Enregistrer") { workout.saveSummary(feeling: feeling) }.tint(Theme.load)
                 } footer: {
                     if !workout.savedInHealth { Text("Séance non enregistrée dans Santé.") }
                 }

@@ -2,91 +2,110 @@ import BetterLifeKit
 import Charts
 import SwiftUI
 
+enum TrendPeriod: Int, CaseIterable, Identifiable {
+    case week = 7, month = 30, halfYear = 182, year = 365
+    var id: Int { rawValue }
+
+    var title: String {
+        switch self {
+        case .week: "Semaine"
+        case .month: "Mois"
+        case .halfYear: "6 mois"
+        case .year: "1 an"
+        }
+    }
+
+    /// Au-delà d'un mois, un point par semaine.
+    var isWeekly: Bool { rawValue > 30 }
+
+    var domain: ClosedRange<Date> {
+        let calendar = Calendar.betterLife
+        return calendar.day(1 - rawValue, from: .now)...calendar.day(1, from: .now)
+    }
+}
+
 struct AnalyticsView: View {
     @Environment(AppModel.self) private var model
-    @State private var days = 7
+    @State private var period = TrendPeriod.week
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(spacing: 16) {
+                LazyVStack(spacing: 14) {
                     DemoBadge()
-                    Picker("Période", selection: $days) {
-                        Text("Semaine").tag(7)
-                        Text("Mois").tag(30)
+                    Picker("Période", selection: $period) { ForEach(TrendPeriod.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented)
+                    if period.isWeekly {
+                        Text("Un point par semaine : la moyenne de ses jours.").font(.footnote).foregroundStyle(.secondary)
                     }
-                    .pickerStyle(.segmented)
-                    NavigationLink { CorrelationView() } label: {
-                        Card {
-                            HStack {
-                                Label("Corrélations", systemImage: "chart.dots.scatter").font(.headline)
-                                Spacer()
-                                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    ForEach(Metric.allCases) { MetricCard(metric: $0, points: points($0), days: days) }
+                    NavigationLink { CorrelationView() } label: { shortcut("Corrélations", "chart.dots.scatter", Theme.mind) }.buttonStyle(PressableStyle())
+                    ForEach(Metric.allCases) { MetricCard(metric: $0, points: points($0), period: period) }
                 }
-                .padding()
+                .padding(.horizontal).padding(.bottom)
             }
-            .background(Color(.systemGroupedBackground))
+            .background { ScreenGlow(color: Theme.sleep) }
             .navigationTitle("Analyses")
             .refreshable { await model.refresh() }
         }
     }
 
-    private func points(_ metric: Metric) -> [MetricPoint] {
-        let scores = model.scoreByDay
-        return model.metrics.suffix(days).compactMap { day in
-            metric.value(day, score: scores[day.day]).map { MetricPoint(day: day.day, value: $0) }
+    private func shortcut(_ title: String, _ symbol: String, _ color: Color) -> some View {
+        Card {
+            HStack {
+                TileTitle(title, symbol: symbol, color: color)
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            }
         }
     }
-}
 
-struct MetricPoint: Identifiable {
-    let day: Date
-    let value: Double
-    var id: Date { day }
+    private func points(_ metric: Metric) -> [TrendPoint] {
+        let scores = model.scoreByDay
+        return model.metrics.suffix(period.rawValue).compactMap { day in
+            metric.value(day, score: scores[day.day]).map { TrendPoint(day: day.day, value: $0) }
+        }
+    }
 }
 
 extension Metric {
     var color: Color {
         switch self {
-        case .score: .green
-        case .sleep: .indigo
-        case .hrv: .pink
-        case .restingHR: .red
-        case .mood, .mindful: .teal
-        case .workouts, .energy: .orange
-        case .water: .cyan
-        case .habits: .purple
+        case .score, .workouts: Theme.load
+        case .sleep: Theme.sleep
+        case .hrv, .restingHR: Theme.recovery
+        case .mood, .mindful, .energy: Theme.mind
+        case .water: Theme.water
+        case .habits: Theme.habits
+        }
+    }
+
+    /// `nil` : ni bon ni mauvais en soi.
+    func isGood(_ change: Double) -> Bool? {
+        switch self {
+        case .restingHR: change < 0
+        case .energy: nil
+        default: change > 0
         }
     }
 }
 
 struct MetricCard: View {
     let metric: Metric
-    let points: [MetricPoint]
-    let days: Int
+    /// Un point par jour.
+    let points: [TrendPoint]
+    let period: TrendPeriod
 
     private var hasData: Bool { points.contains { !metric.isCumulative || $0.value > 0 } }
 
-    private var domain: ClosedRange<Date> {
-        let calendar = Calendar.betterLife
-        return calendar.day(1 - days, from: .now)...calendar.day(1, from: .now)
-    }
-
     var body: some View {
         Card {
-            HStack(alignment: .firstTextBaseline) {
-                Label { Text(metric.title) } icon: { Image(systemName: metric.symbol).foregroundStyle(metric.color) }.font(.headline)
-                Spacer()
-                if hasData, let mean = points.map(\.value).mean {
-                    Text("moy. \(metric.format(mean))").font(.subheadline).foregroundStyle(.secondary)
+            TileTitle(metric.title, symbol: metric.symbol, color: metric.color)
+            if hasData, let mean = points.map(\.value).mean {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(metric.format(mean)).font(.system(.title, design: .rounded, weight: .bold)).monospacedDigit()
+                    Text("en moyenne").font(.subheadline).foregroundStyle(.secondary)
+                    Spacer()
+                    if period != .week, let change = Trend.change(points) { ChangeLabel(change: change, isGood: metric.isGood(change)) }
                 }
-            }
-            if hasData {
                 chart.frame(height: 150)
             } else {
                 Text("Pas de données sur cette période.").font(.subheadline).foregroundStyle(.secondary)
@@ -95,26 +114,36 @@ struct MetricCard: View {
     }
 
     private var chart: some View {
-        Chart(points) { point in
+        let unit: Calendar.Component = period.isWeekly ? .weekOfYear : .day
+        let shown = period.isWeekly ? Trend.weekly(points) : points
+        // La zone colorée part du bas du graphique, pas de zéro : les mesures varient peu.
+        let low = shown.map(\.value).min() ?? 0, high = shown.map(\.value).max() ?? 1
+        let margin = max((high - low) * 0.15, 0.5)
+        return Chart(shown) { point in
             if metric.isCumulative {
-                BarMark(x: .value("Jour", point.day, unit: .day), y: .value(metric.title, point.value))
-                    .foregroundStyle(metric.color)
+                BarMark(x: .value("Jour", point.day, unit: unit), y: .value(metric.title, point.value))
+                    .foregroundStyle(metric.color.gradient).cornerRadius(4)
             } else {
-                LineMark(x: .value("Jour", point.day, unit: .day), y: .value(metric.title, point.value))
-                    .foregroundStyle(metric.color)
-                PointMark(x: .value("Jour", point.day, unit: .day), y: .value(metric.title, point.value))
-                    .foregroundStyle(metric.color)
-                    .symbolSize(days > 7 ? 12 : 36)
+                AreaMark(x: .value("Jour", point.day, unit: unit), yStart: .value("Bas", low - margin), yEnd: .value(metric.title, point.value))
+                    .foregroundStyle(LinearGradient(colors: [metric.color.opacity(0.35), metric.color.opacity(0)], startPoint: .top, endPoint: .bottom))
+                    .interpolationMethod(.monotone)
+                LineMark(x: .value("Jour", point.day, unit: unit), y: .value(metric.title, point.value))
+                    .foregroundStyle(metric.color).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round)).interpolationMethod(.monotone)
+                if period == .week || shown.count == 1 {
+                    PointMark(x: .value("Jour", point.day, unit: unit), y: .value(metric.title, point.value)).foregroundStyle(metric.color).symbolSize(36)
+                }
             }
         }
-        .chartXScale(domain: domain)
-        .chartYScale(domain: .automatic(includesZero: metric.isCumulative))
+        .chartXScale(domain: period.domain)
+        .chartYScale(domain: metric.isCumulative ? 0...max(high * 1.1, 0.1) : (low - margin)...(high + margin))
         .chartXAxis {
-            AxisMarks(values: .stride(by: .day, count: days > 7 ? 7 : 1)) { _ in
-                AxisGridLine()
-                AxisValueLabel(format: days > 7 ? .dateTime.day().month(.abbreviated) : .dateTime.weekday(.narrow), centered: days <= 7)
+            switch period {
+            case .week: AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true) }
+            case .month: AxisMarks(values: .stride(by: .day, count: 7)) { _ in AxisGridLine(); AxisValueLabel(format: .dateTime.day().month(.abbreviated)) }
+            case .halfYear: AxisMarks(values: .stride(by: .month)) { _ in AxisGridLine(); AxisValueLabel(format: .dateTime.month(.abbreviated)) }
+            case .year: AxisMarks(values: .stride(by: .month, count: 2)) { _ in AxisGridLine(); AxisValueLabel(format: .dateTime.month(.abbreviated)) }
             }
         }
-        .accessibilityLabel("\(metric.title), \(days) jours")
+        .accessibilityLabel("\(metric.title), \(period.title)")
     }
 }

@@ -6,7 +6,7 @@
 ## Où on en est
 
 - **Phase actuelle :** Phase 4, refonte visuelle et améliorations (`docs/PHASE4-PLAN.md`). M1 à M10 codés, testés sur appareils par Yann.
-- **Prochaine action :** Yann valide le nouvel écran Aujourd'hui, puis le style est étendu aux autres écrans (suite du lot 1).
+- **Prochaine action :** Yann installe la nouvelle version (export JSON avant) et suit la partie « Phase 4 » de `docs/VERIFICATIONS.md`.
 - **GitHub :** https://github.com/YannLf3/BetterLife (public, MIT). Commits + push sur `main` au fil des étapes (accord de Yann, 2026-12-24).
 
 ## Tableau de bord
@@ -20,6 +20,7 @@
 | 1 | M4 Bilan hebdo | 🟢 codé, à vérifier sur appareil |
 | 2 | M5 à M9 | 🟢 codé, à vérifier sur appareil |
 | 3 | M10 Badges | 🟢 codé, à vérifier sur appareil |
+| 4 | Lots 1 à 6 (`PHASE4-PLAN.md`) | 🟢 codés, à vérifier sur appareil |
 
 ## Décisions et choix (avec raison)
 
@@ -38,6 +39,9 @@
 | 2026-12-24 | Réglages en JSON (App Group), bibliothèque d'exercices dans le code, au lieu de modèles SwiftData | Plus simple, et lisible par toutes les cibles |
 | 2026-12-24 | Un seul ressenti (1 à 5) par séance, reps modifiables par étape | Saisie rapide sur la montre |
 | 2026-12-24 | Rappels d'eau programmés à dates précises, recalculés à chaque mise à jour | Une notification locale ne peut pas vérifier l'objectif au moment de sonner |
+| 2026-12-24 | Le bouton eau du widget dépose le verre dans l'App Group, l'app l'écrit dans Santé à son prochain réveil | Le widget n'a pas l'autorisation HealthKit, et aucun verre n'est perdu ni compté deux fois |
+| 2026-12-24 | Pas de mode arrière-plan pour les séances sur iPhone, l'écran reste allumé | `workout-processing` sur iPhone risque un refus App Store |
+| 2026-12-24 | Historique lu sur 400 jours | Tendances 6 mois et 1 an |
 
 ## Journal
 
@@ -73,8 +77,16 @@
 
 - Yann veut pouvoir publier plus tard sans ressembler à Apple. Anneaux remplacés par une fleur à quatre pétales (`ScoreBloom`), nouvelles couleurs, nouvelle icône sans SF Symbol, mention santé. Règles et liste avant publication : `docs/APP-STORE.md`. Point ouvert : le nom BetterLife est déjà utilisé par d'autres apps.
 
+### 2026-12-24 · Session 3 : lots 1 à 6
+- Style étendu à toute l'app iPhone, à la montre et aux widgets.
+- Nouveaux écrans : sommeil (phases, 14 nuits), état d'esprit (étiquettes, causes), saisie d'humeur, respiration guidée, programme de 8 semaines, détail de séance, séance guidée sur iPhone, historique tous sports, calendrier d'habitude, bilan illustré.
+- Package : `Coach/`, `Figure/` (26 mouvements animés dessinés pour l'app), `Session/` (moteur de séance partagé iPhone et montre), `PersonalRecords`, `HabitStats`, `Mood`, `Trend`, `WaterStore`.
+- Une variante plus dure remplace un exercice à partir de 15 reps (ou 60 s) réussies avec un ressenti de 3 ou moins.
+- Siri et Raccourcis : ajouter un verre, mon score, commencer ma séance.
+- Vérifié : une base créée avec l'ancienne version s'ouvre avec la nouvelle, sans perte.
+
 ## Problèmes connus / points ouverts
 
-- **Non vérifié, demande les vrais appareils** : échange iPhone/montre, complication sur le cadran, vibrations et voix, fréquence cardiaque en séance, bilan par Apple Intelligence, mise à jour en arrière-plan.
+- **Non vérifié, demande les vrais appareils** : échange iPhone/montre, complication sur le cadran, vibrations et voix, fréquence cardiaque en séance, bilan par Apple Intelligence, mise à jour en arrière-plan. Pour la phase 4 : voir `VERIFICATIONS.md`.
 - La mise à jour en arrière-plan demande Réglages > Général > Actualiser en arrière-plan activé pour BetterLife.
 - Si l'app montre est fermée de force avant l'écran de résumé, la séance reste dans Santé mais pas dans l'historique BetterLife.

@@ -5,7 +5,7 @@ struct ScoreDetailView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        List {
+        ThemedList {
             if let score = model.today {
                 Section {
                     HStack(spacing: 16) {

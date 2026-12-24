@@ -22,6 +22,15 @@ public struct DayMetrics: Codable, Equatable, Sendable, Identifiable {
     /// Part des habitudes actives tenues, de 0 à 1.
     public var habitCompletion: Double?
 
+    /// Phases de sommeil en heures, mesurées par la montre.
+    public var deepHours: Double?
+    public var remHours: Double?
+    public var coreHours: Double?
+    public var awakeHours: Double?
+    /// Émotions et causes notées ce jour-là, en français.
+    public var moodLabels: [String]?
+    public var moodCauses: [String]?
+
     public var id: Date { day }
 
     public init(day: Date) { self.day = day }

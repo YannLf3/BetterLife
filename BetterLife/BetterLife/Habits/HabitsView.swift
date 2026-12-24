@@ -9,17 +9,19 @@ struct HabitsView: View {
     @Query(sort: \JournalEntry.date, order: .reverse) private var journal: [JournalEntry]
     @State private var editedHabit: HabitDraft?
     @State private var editedNote: NoteDraft?
+    @State private var opened: Habit?
 
     private var today: Date { Calendar.betterLife.startOfDay(for: .now) }
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList(glow: Theme.habits) {
                 Section { WaterRow() } header: { if model.settings.demoMode { DemoBadge() } }
 
                 Section("Habitudes du jour") {
                     ForEach(habits.filter(\.isActive)) { habit in
-                        HabitRow(habit: habit, value: value(habit)) { model.setHabit(habit.id, value: $0) }
+                        HabitRow(habit: habit, value: value(habit), streak: HabitStats.currentStreak(HabitDetailView.doneDays(habit, logs)),
+                                 onOpen: { opened = habit }) { model.setHabit(habit.id, value: $0) }
                             .swipeActions { Button("Modifier") { editedHabit = HabitDraft(habit) }.tint(.blue) }
                             .contextMenu { Button("Modifier", systemImage: "pencil") { editedHabit = HabitDraft(habit) } }
                     }
@@ -37,10 +39,19 @@ struct HabitsView: View {
 
                 Section {
                     LabeledContent("État d'esprit (24 h)", value: MoodText.label(model.todayMetrics?.mood) ?? "Pas noté")
+                    if !journal.contains(where: { $0.prompt != nil && Calendar.betterLife.isDateInToday($0.date) }) {
+                        Button { editedNote = NoteDraft(prompt: JournalPrompt.question()) } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                TileTitle("Question du soir", symbol: "moon.stars.fill", color: Theme.sleep)
+                                Text(JournalPrompt.question()).font(.system(.headline, design: .rounded)).foregroundStyle(.white)
+                            }
+                        }
+                    }
                     Button("Écrire une note", systemImage: "square.and.pencil") { editedNote = NoteDraft() }
                     ForEach(journal) { entry in
                         Button { editedNote = NoteDraft(entry) } label: {
                             VStack(alignment: .leading, spacing: 4) {
+                                if let prompt = entry.prompt { Text(prompt).font(.caption.weight(.semibold)).foregroundStyle(Theme.sleep) }
                                 Text(entry.text).lineLimit(4)
                                 HStack {
                                     Text(entry.date.formatted(.dateTime.weekday().day().month().hour().minute().locale(.french)))
@@ -58,10 +69,11 @@ struct HabitsView: View {
                 } header: {
                     Text("Journal")
                 } footer: {
-                    Text("L'état d'esprit se note dans l'app Pleine conscience de la montre ou dans Santé.")
+                    Text("Ton journal reste sur cet iPhone.")
                 }
             }
             .navigationTitle("Habitudes")
+            .navigationDestination(item: $opened) { habit in HabitDetailView(habit: habit) { editedHabit = HabitDraft(habit) } }
             .toolbar { NavigationLink { BadgesView() } label: { Label("Badges et niveau", systemImage: "trophy") } }
             .sheet(item: $editedHabit) { HabitEditor(draft: $0, nextOrder: (habits.last?.order ?? -1) + 1) }
             .sheet(item: $editedNote) { NoteEditor(draft: $0) }
@@ -82,12 +94,22 @@ struct HabitsView: View {
 private struct HabitRow: View {
     let habit: Habit
     let value: Double
+    let streak: Int
+    let onOpen: () -> Void
     let onChange: (Double) -> Void
 
     var body: some View {
         let done = value >= habit.goal
-        HStack {
-            Image(systemName: habit.symbol).foregroundStyle(.purple).frame(width: 28)
+        HStack(spacing: 12) {
+            Button(action: onOpen) {
+                VStack(spacing: 2) {
+                    Image(systemName: habit.symbol).foregroundStyle(done ? .black : Theme.habits).frame(width: 36, height: 36)
+                        .background(done ? AnyShapeStyle(Theme.habits.gradient) : AnyShapeStyle(Theme.habits.opacity(0.15)), in: .circle)
+                    if streak > 1 { Text("\(streak) j").font(.caption2.weight(.bold)).foregroundStyle(Theme.mind) }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Suivi : \(habit.name)\(streak > 1 ? ", \(streak) jours de suite" : "")")
             if habit.isBoolean {
                 Toggle(habit.name, isOn: Binding(get: { done }, set: { onChange($0 ? habit.goal : 0) }))
             } else {
@@ -95,7 +117,7 @@ private struct HabitRow: View {
                     VStack(alignment: .leading) {
                         Text(habit.name)
                         Text("\(value.french(1)) / \(habit.goal.french(1)) \(habit.unit)")
-                            .font(.subheadline).foregroundStyle(done ? .green : .secondary)
+                            .font(.subheadline).foregroundStyle(done ? Theme.load : .secondary)
                     }
                 } onIncrement: { onChange(value + step) } onDecrement: { onChange(value - step) }
             }
@@ -145,7 +167,7 @@ private struct HabitEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedList(glow: Theme.habits) {
                 TextField("Nom", text: $draft.name)
                 Section("Type") {
                     Picker("Type", selection: $draft.isBoolean) {
@@ -165,7 +187,7 @@ private struct HabitEditor: View {
                         ForEach(Self.symbols, id: \.0) { symbol, label in
                             Button { draft.symbol = symbol } label: {
                                 Image(systemName: symbol).font(.title3).frame(width: 46, height: 46)
-                                    .background(draft.symbol == symbol ? Color.accentColor.opacity(0.25) : .clear, in: .circle)
+                                    .background(draft.symbol == symbol ? Theme.habits.opacity(0.35) : .clear, in: .circle)
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(label)
@@ -229,8 +251,10 @@ private struct HabitEditor: View {
 struct NoteDraft: Identifiable {
     var id = UUID()
     var text = ""
-    init() {}
+    var prompt: String?
+    init(prompt: String? = nil) { self.prompt = prompt }
     init(_ entry: JournalEntry) {
+        prompt = entry.prompt
         id = entry.id
         text = entry.text
     }
@@ -244,9 +268,12 @@ private struct NoteEditor: View {
 
     var body: some View {
         NavigationStack {
-            TextEditor(text: $draft.text)
-                .focused($isFocused)
+            VStack(alignment: .leading) {
+                if let prompt = draft.prompt { Text(prompt).font(.system(.title3, design: .rounded, weight: .bold)).padding(.horizontal, 5) }
+                TextEditor(text: $draft.text).focused($isFocused).scrollContentBackground(.hidden)
+            }
                 .padding()
+                .background { ScreenGlow(color: Theme.sleep) }
                 .navigationTitle("Note")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -264,7 +291,7 @@ private struct NoteEditor: View {
         if let entry = try? model.context.fetch(FetchDescriptor<JournalEntry>(predicate: #Predicate { $0.id == id })).first {
             entry.text = draft.text
         } else {
-            model.context.insert(JournalEntry(id: id, text: draft.text))
+            model.context.insert(JournalEntry(id: id, text: draft.text, prompt: draft.prompt))
         }
         model.saveChanges()
         dismiss()

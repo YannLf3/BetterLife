@@ -18,12 +18,15 @@ struct TodayView: View {
                     if let score = model.today {
                         WeekStrip(scores: Array(model.scores.suffix(7)))
                         hero(score)
-                        if score.status == .noData { noDataHelp } else { tiles(score) }
+                        if score.status == .noData { noDataHelp }
+                        if let advice = model.advice { CoachCard(advice: advice) }
+                        if score.status != .noData { tiles(score) }
                     } else if model.hasLoaded {
                         noDataHelp
                     } else {
                         ProgressView("Lecture de Santé…").padding(60)
                     }
+                    MoodCard()
                     Card { WaterRow() }
                     reportCard
                 }
@@ -79,7 +82,13 @@ struct TodayView: View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 2)
         return LazyVGrid(columns: columns, spacing: 12) {
             ForEach(SubscoreKind.allCases) { kind in
-                Button { model.showScoreDetail = true } label: {
+                NavigationLink {
+                    switch kind {
+                    case .sleep: SleepView()
+                    case .mind: MoodView()
+                    case .recovery, .load: ScoreDetailView()
+                    }
+                } label: {
                     SubscoreTile(kind: kind, value: score.subscores[kind], fact: fact(kind),
                                  history: model.scores.suffix(7).map { $0.subscores[kind] })
                 }

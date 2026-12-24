@@ -17,6 +17,7 @@ Relevé le 2026-12-24. Relire les règles d'Apple avant une vraie soumission. Ce
 ## À faire avant une soumission
 - [ ] **Nom** : plusieurs apps santé s'appellent déjà BetterLife. Choisir un nom distinctif et vérifier les marques (INPI, EUIPO).
 - [ ] Compte Apple Developer payant.
+- [ ] Vérifier que les séances sur iPhone s'enregistrent sans mode arrière-plan.
 - [ ] Politique de confidentialité en ligne, lien dans l'app et sur la fiche.
 - [ ] Déclarer les données de santé utilisées sur la fiche App Store.
 

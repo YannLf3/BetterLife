@@ -4,7 +4,7 @@ import SwiftData
 /// Sauvegarde JSON complète. `metrics` (données Santé) est exporté pour analyse, jamais réimporté.
 public struct Backup: Codable {
     public struct Report: Codable { var weekStart: Date; var text: String; var isAI: Bool; var createdAt: Date }
-    public struct Journal: Codable { var id: UUID; var date: Date; var text: String }
+    public struct Journal: Codable { var id: UUID; var date: Date; var text: String; var prompt: String? }
     public struct HabitItem: Codable {
         var id: UUID; var name: String; var symbol: String; var isBoolean: Bool
         var goal: Double; var unit: String; var isActive: Bool; var order: Int
@@ -34,7 +34,7 @@ public struct Backup: Codable {
         plans = try context.fetch(FetchDescriptor<WorkoutTemplate>(sortBy: [SortDescriptor(\.order)])).map(\.plan)
         workouts = try context.fetch(FetchDescriptor<WorkoutLog>(sortBy: [SortDescriptor(\.date)])).compactMap(\.result)
         adjustments = try context.fetch(FetchDescriptor<ProgressionEntry>(sortBy: [SortDescriptor(\.date)])).map(\.adjustment)
-        journal = try context.fetch(FetchDescriptor<JournalEntry>(sortBy: [SortDescriptor(\.date)])).map { Journal(id: $0.id, date: $0.date, text: $0.text) }
+        journal = try context.fetch(FetchDescriptor<JournalEntry>(sortBy: [SortDescriptor(\.date)])).map { Journal(id: $0.id, date: $0.date, text: $0.text, prompt: $0.prompt) }
         habits = try context.fetch(FetchDescriptor<Habit>(sortBy: [SortDescriptor(\.order)])).map {
             HabitItem(id: $0.id, name: $0.name, symbol: $0.symbol, isBoolean: $0.isBoolean, goal: $0.goal, unit: $0.unit, isActive: $0.isActive, order: $0.order)
         }
@@ -50,7 +50,7 @@ public struct Backup: Codable {
         plans.enumerated().forEach { context.insert(WorkoutTemplate($0.element, order: $0.offset)) }
         workouts.forEach { context.insert(WorkoutLog($0)) }
         adjustments.forEach { context.insert(ProgressionEntry($0)) }
-        journal.forEach { context.insert(JournalEntry(id: $0.id, date: $0.date, text: $0.text)) }
+        journal.forEach { context.insert(JournalEntry(id: $0.id, date: $0.date, text: $0.text, prompt: $0.prompt)) }
         habits.forEach {
             context.insert(Habit(id: $0.id, name: $0.name, symbol: $0.symbol, isBoolean: $0.isBoolean, goal: $0.goal,
                                  unit: $0.unit, isActive: $0.isActive, order: $0.order))

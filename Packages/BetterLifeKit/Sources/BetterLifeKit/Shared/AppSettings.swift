@@ -12,6 +12,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// Date de première utilisation : badges et niveaux comptent à partir d'ici.
     public var startDate = Date.now
     public var reminders = ReminderSettings()
+    /// Jours de sport prévus (1 = dimanche, 2 = lundi… comme `Calendar`).
+    public var trainingDays: Set<Int> = [2, 4, 7]
+    /// Lundi de la première semaine du programme de reprise.
+    public var programStart: Date?
 
     public init() {}
 
@@ -28,6 +32,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         voiceEnabled = try c.decodeIfPresent(Bool.self, forKey: .voiceEnabled) ?? d.voiceEnabled
         startDate = try c.decodeIfPresent(Date.self, forKey: .startDate) ?? d.startDate
         reminders = try c.decodeIfPresent(ReminderSettings.self, forKey: .reminders) ?? d.reminders
+        trainingDays = try c.decodeIfPresent(Set<Int>.self, forKey: .trainingDays) ?? d.trainingDays
+        programStart = try c.decodeIfPresent(Date.self, forKey: .programStart)
     }
 }
 
@@ -42,8 +48,26 @@ public struct ReminderSettings: Codable, Equatable, Sendable {
     public var moodEnabled = false
     public var moodMinutes = 21 * 60
     public var weeklyReportEnabled = true
+    public var workoutEnabled = false
+    public var workoutMinutes = 18 * 60
 
     public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = ReminderSettings()
+        waterEnabled = try c.decodeIfPresent(Bool.self, forKey: .waterEnabled) ?? d.waterEnabled
+        waterStartHour = try c.decodeIfPresent(Int.self, forKey: .waterStartHour) ?? d.waterStartHour
+        waterEndHour = try c.decodeIfPresent(Int.self, forKey: .waterEndHour) ?? d.waterEndHour
+        waterIntervalHours = try c.decodeIfPresent(Int.self, forKey: .waterIntervalHours) ?? d.waterIntervalHours
+        bedtimeEnabled = try c.decodeIfPresent(Bool.self, forKey: .bedtimeEnabled) ?? d.bedtimeEnabled
+        bedtimeMinutes = try c.decodeIfPresent(Int.self, forKey: .bedtimeMinutes) ?? d.bedtimeMinutes
+        moodEnabled = try c.decodeIfPresent(Bool.self, forKey: .moodEnabled) ?? d.moodEnabled
+        moodMinutes = try c.decodeIfPresent(Int.self, forKey: .moodMinutes) ?? d.moodMinutes
+        weeklyReportEnabled = try c.decodeIfPresent(Bool.self, forKey: .weeklyReportEnabled) ?? d.weeklyReportEnabled
+        workoutEnabled = try c.decodeIfPresent(Bool.self, forKey: .workoutEnabled) ?? d.workoutEnabled
+        workoutMinutes = try c.decodeIfPresent(Int.self, forKey: .workoutMinutes) ?? d.workoutMinutes
+    }
 }
 
 /// Lecture et écriture de petits fichiers JSON dans le conteneur App Group.
@@ -52,6 +76,7 @@ public enum SharedStore {
         case settings = "settings.json"
         case snapshot = "snapshot.json"
         case watchPayload = "watch-payload.json"
+        case water = "water.json"
     }
 
     public static func load<T: Decodable>(_ type: T.Type, from file: File) -> T? {

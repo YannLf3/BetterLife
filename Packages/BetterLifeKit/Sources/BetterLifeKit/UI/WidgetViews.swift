@@ -108,6 +108,19 @@ public struct RectangularScoreView: View {
     }
 }
 
+/// Une ligne au-dessus de l'heure, sur l'écran verrouillé.
+public struct InlineScoreView: View {
+    let snapshot: ScoreSnapshot?
+    let date: Date
+    public init(snapshot: ScoreSnapshot?, date: Date) { self.snapshot = snapshot; self.date = date }
+
+    public var body: some View {
+        let total = snapshot?.score.total.map { "\(Int($0.rounded()))" } ?? "–"
+        let caption = snapshot?.caption(at: date) ?? ""
+        Label("Forme \(total)\(caption.isEmpty ? "" : " · \(caption)")", systemImage: "gauge.with.needle")
+    }
+}
+
 public struct CircularScoreView: View {
     let snapshot: ScoreSnapshot?
     let date: Date
@@ -116,7 +129,7 @@ public struct CircularScoreView: View {
     public var body: some View {
         let isStale = snapshot?.staleLabel(at: date) != nil
         Gauge(value: snapshot?.score.total ?? 0, in: 0...100) {
-            Image(systemName: isStale ? "clock" : "heart.fill")
+            Image(systemName: isStale ? "clock" : "gauge.with.needle")
         } currentValueLabel: {
             Text(snapshot?.score.total.map { "\(Int($0.rounded()))" } ?? "–")
         }

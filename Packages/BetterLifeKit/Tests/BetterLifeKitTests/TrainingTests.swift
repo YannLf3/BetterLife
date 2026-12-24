@@ -5,7 +5,7 @@ import Testing
 private let now = Date(timeIntervalSince1970: 1_800_000_000)
 private let step = WorkoutStep(exerciseID: "squat", target: 10, restSeconds: 30)
 private let plank = WorkoutStep(exerciseID: "plank", target: 30, restSeconds: 30)
-private let plan = WorkoutPlan(name: "Test", rounds: 2, steps: [step, plank])
+private let plan = WorkoutPlan(name: "Test", rounds: 2, steps: [step, plank], hasWarmup: false)
 
 private func result(done: Int, feeling: Int, target: Int = 10) -> WorkoutResult {
     WorkoutResult(date: now, planID: plan.id, planName: plan.name, durationSeconds: 600, steps: (1...2).map {

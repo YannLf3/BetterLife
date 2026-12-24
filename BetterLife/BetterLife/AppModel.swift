@@ -10,15 +10,22 @@ enum AppTab: String { case today, analytics, workouts, habits, settings }
 /// État central de l'app iPhone : charge les données, calcule les scores, alimente widgets et montre.
 @Observable
 final class AppModel {
-    static let historyDays = 180
+    static let historyDays = 400
 
     let container: ModelContainer
     var context: ModelContext { container.mainContext }
+
+    /// L'instance de l'app en cours, pour Siri et Raccourcis.
+    static weak var current: AppModel?
 
     var settings: AppSettings { didSet { settingsChanged(from: oldValue) } }
     private(set) var metrics: [DayMetrics] = []
     private(set) var scores: [DayScore] = []
     private(set) var badgeStats = BadgeStats()
+    /// Toutes les séances lues dans Santé, de la plus récente à la plus ancienne.
+    private(set) var sessions: [SportSession] = []
+    private(set) var week: [PlannedDay] = []
+    private(set) var advice: CoachAdvice?
     private(set) var hasLoaded = false
     /// Bilan fictif, jamais enregistré.
     private(set) var demoReport: String?
@@ -27,6 +34,7 @@ final class AppModel {
     var selectedTab = AppTab.today
     var showScoreDetail = false
 
+    let workout = WorkoutManager.shared
     @ObservationIgnored private let health = HealthKitService.shared
     @ObservationIgnored private let watch = WatchSync()
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
@@ -72,13 +80,15 @@ final class AppModel {
         seedDefaults()
         watch.onEvent = { [weak self] in self?.handle($0) }
         watch.activate()
+        workout.isDemo = { [weak self] in self?.settings.demoMode ?? false }
+        workout.onFinish = { [weak self] in self?.handle(.workout($0)) }
         startObservingHealth()
     }
 
     func becameActive() async {
         if settings.onboardingDone, !settings.demoMode {
             // Sans effet visible si tout a déjà été demandé.
-            try? await health.requestAuthorization(includeWorkouts: false)
+            try? await health.requestAuthorization()
         }
         await refresh()
         await generateWeeklyReportIfNeeded()
@@ -86,7 +96,7 @@ final class AppModel {
 
     func finishOnboarding(demo: Bool) async {
         if !demo {
-            do { try await health.requestAuthorization(includeWorkouts: false) } catch { errorMessage = "Accès à Santé impossible : \(error.localizedDescription)" }
+            do { try await health.requestAuthorization() } catch { errorMessage = "Accès à Santé impossible : \(error.localizedDescription)" }
         }
         _ = await NotificationScheduler.requestAuthorization()
         settings.demoMode = demo
@@ -140,19 +150,23 @@ final class AppModel {
         let demo = settings.demoMode
         do {
             if demo {
-                metrics = DemoData.history()
+                metrics = DemoData.history(days: Self.historyDays)
+                sessions = DemoData.sessions(for: metrics)
                 badgeStats.workoutDates = metrics.filter { $0.workoutCount > 0 }.map(\.day)
                 badgeStats.waterGoalDays = metrics.filter { ($0.waterLiters ?? 0) >= settings.waterGoalLiters }.map(\.day)
             } else {
                 let feelings = try context.fetch(FetchDescriptor<WorkoutLog>()).compactMap(\.result)
                     .reduce(into: [UUID: Int]()) { if let id = $1.healthKitID { $0[id] = $1.feeling } }
+                await savePendingWater()
                 let history = try await health.history(days: Self.historyDays, feelings: feelings)
                 let start = Calendar.betterLife.startOfDay(for: settings.startDate)
-                let workouts = try await health.workouts(since: start).map(\.startDate)
+                let allSessions = try await health.workouts(since: Calendar.betterLife.day(1 - Self.historyDays, from: .now)).map(SportSession.init)
+                let workouts = allSessions.map(\.date).filter { $0 >= start }
                 let water = try await health.waterByDay(since: start)
                 // Le mode démo a pu être activé pendant la lecture.
                 guard !settings.demoMode else { refreshAgain = true; return }
                 metrics = history
+                sessions = allSessions.reversed()
                 badgeStats.workoutDates = workouts
                 badgeStats.waterGoalDays = water.filter { $0.value >= settings.waterGoalLiters }.map(\.key)
             }
@@ -170,6 +184,7 @@ final class AppModel {
         do {
             try applyHabits()
             scores = ScoreEngine.scores(history: metrics, sleepGoal: settings.sleepGoalHours, weights: settings.weights)
+            try updateCoach()
             if settings.demoMode {
                 let calendar = Calendar.betterLife
                 demoReport = RuleBasedReport.text(for: recap(weekStart: calendar.day(-7, from: calendar.startOfWeek(for: .now))))
@@ -179,6 +194,15 @@ final class AppModel {
             }
         } catch { report(error) }
         publish()
+    }
+
+    private func updateCoach() throws {
+        let plans = try context.fetch(FetchDescriptor<WorkoutTemplate>(sortBy: [SortDescriptor(\.order)])).map(\.plan)
+        // Une séance sans trace dans Santé (accès refusé) compte aussi.
+        let logs = try context.fetch(FetchDescriptor<WorkoutLog>()).map(\.date)
+        week = WeekPlanner.week(of: .now, settings: settings, plans: plans, workoutDates: sessions.prefix(60).map(\.date) + logs)
+        let shortest = plans.min { $0.estimatedMinutes < $1.estimatedMinutes }
+        advice = Coach.advice(score: today, today: week.first { Calendar.betterLife.isDateInToday($0.date) }, lightPlan: shortest)
     }
 
     private func applyHabits() throws {
@@ -230,12 +254,16 @@ final class AppModel {
         }
         if let snapshot {
             do { try SharedStore.save(snapshot, to: .snapshot) } catch { report(error) }
-            WidgetCenter.shared.reloadAllTimelines()
         }
+        if let day = todayMetrics?.day {
+            try? SharedStore.save(WaterSnapshot(day: day, liters: waterToday, goal: settings.waterGoalLiters, isDemo: settings.demoMode), to: .water)
+        }
+        WidgetCenter.shared.reloadAllTimelines()
         sendToWatch(snapshot: snapshot)
         let settings = settings
         let reached = waterToday >= settings.waterGoalLiters
-        Task { await NotificationScheduler.reschedule(settings: settings.reminders, waterGoalReached: reached) }
+        let planned = week.filter { !$0.isDone }.compactMap { day in day.plan.map { (day.date, $0.name) } }
+        Task { await NotificationScheduler.reschedule(settings: settings.reminders, waterGoalReached: reached, workouts: planned) }
     }
 
     private func sendToWatch(snapshot: ScoreSnapshot?) {
@@ -243,13 +271,16 @@ final class AppModel {
             let day = Calendar.betterLife.startOfDay(for: .now)
             let habits = try context.fetch(FetchDescriptor<Habit>(predicate: #Predicate { $0.isActive }, sortBy: [SortDescriptor(\.order)]))
             let plans = try context.fetch(FetchDescriptor<WorkoutTemplate>(sortBy: [SortDescriptor(\.order)])).map(\.plan)
-            try watch.send(WatchPayload(
+            var payload = WatchPayload(
                 day: day, snapshot: snapshot, templates: plans,
                 habits: try habits.map {
                     .init(id: $0.id, name: $0.name, symbol: $0.symbol, isBoolean: $0.isBoolean, goal: $0.goal, unit: $0.unit,
                           value: try habitValue($0.id, day: day))
                 },
-                waterGoalLiters: settings.waterGoalLiters, voiceEnabled: settings.voiceEnabled, isDemo: settings.demoMode))
+                waterGoalLiters: settings.waterGoalLiters, voiceEnabled: settings.voiceEnabled, isDemo: settings.demoMode)
+            payload.suggestedPlan = advice?.plan
+            payload.coachTitle = advice?.title
+            try watch.send(payload)
         } catch { report(error) }
     }
 
@@ -282,6 +313,59 @@ final class AppModel {
         } catch {
             errorMessage = "L'eau n'a pas été enregistrée. Vérifie que BetterLife peut écrire « Eau » dans Santé (Réglages > Santé > Accès aux données)."
         }
+    }
+
+    /// Verres ajoutés depuis un widget : on les écrit maintenant dans Santé.
+    private func savePendingWater() async {
+        guard !isUITest else { return }
+        for glass in PendingWater.all() {
+            do {
+                try await health.addWater(liters: glass.liters, date: glass.date, id: glass.id)
+                PendingWater.remove(glass)
+            } catch { return } // accès refusé ou iPhone verrouillé : on réessaiera
+        }
+    }
+
+    // MARK: Mental
+
+    func saveMood(_ entry: MoodEntry) async -> Bool {
+        if settings.demoMode {
+            guard !metrics.isEmpty else { return false }
+            metrics[metrics.count - 1].mood = entry.valence // en mémoire seulement
+            metrics[metrics.count - 1].moodLabels = entry.labels
+            metrics[metrics.count - 1].moodCauses = entry.causes
+            recompute()
+            return true
+        }
+        do {
+            try await health.saveMood(entry)
+            await refresh()
+            return true
+        } catch {
+            errorMessage = "Humeur non enregistrée. Autorise BetterLife à écrire « État d'esprit » dans Santé (Réglages > Apps > Santé > Accès aux données)."
+            return false
+        }
+    }
+
+    func saveBreathing(start: Date, end: Date) async {
+        guard !settings.demoMode, end.timeIntervalSince(start) >= 30 else { return }
+        do {
+            try await health.saveMindfulSession(start: start, end: end)
+            await refresh()
+        } catch {
+            errorMessage = "Respiration non enregistrée. Autorise BetterLife à écrire « Pleine conscience » dans Santé."
+        }
+    }
+
+    func sleepSegments(for day: DayMetrics) async -> [SleepSegment] {
+        if settings.demoMode { return DemoData.sleepSegments(for: day) }
+        return (try? await health.sleepSegments(for: day.day)) ?? []
+    }
+
+    // MARK: Séances
+
+    func startWorkout(_ plan: WorkoutPlan) {
+        Task { await workout.start(plan, voice: settings.voiceEnabled) }
     }
 
     func habitValue(_ id: UUID, day: Date) throws -> Double {
@@ -317,6 +401,7 @@ final class AppModel {
             switch event {
             case .workout(let result):
                 try record(result)
+                recompute()
                 Task { await refresh() }
             case let .habit(id, day, value):
                 setHabit(id, day: day, value: value)

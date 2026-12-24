@@ -31,6 +31,9 @@ public struct WatchPayload: Codable, Sendable {
     public var waterGoalLiters: Double
     public var voiceEnabled: Bool
     public var isDemo: Bool
+    /// Séance prévue ou conseillée aujourd'hui, et conseil du coach.
+    public var suggestedPlan: WorkoutPlan?
+    public var coachTitle: String?
 
     public init(day: Date, snapshot: ScoreSnapshot?, templates: [WorkoutPlan], habits: [HabitItem],
                 waterGoalLiters: Double, voiceEnabled: Bool, isDemo: Bool) {
@@ -55,6 +58,8 @@ public struct WatchPayload: Codable, Sendable {
         guard day != today else { return }
         day = today
         for index in habits.indices { habits[index].value = 0 }
+        suggestedPlan = nil
+        coachTitle = nil
     }
 }
 

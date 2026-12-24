@@ -26,10 +26,17 @@ public enum DemoData {
             metrics.sleepHours = sleep
             metrics.bedtimeMinutes = -45 + noise(40)
             metrics.wakeMinutes = metrics.bedtimeMinutes! + sleep * 60 + 20
+            metrics.deepHours = sleep * (0.15 + noise(0.03))
+            metrics.remHours = sleep * (0.22 + noise(0.04))
+            metrics.coreHours = sleep - metrics.deepHours! - metrics.remHours!
+            metrics.awakeHours = 0.3 + noise(0.2)
             // VFC et humeur suivent en partie le sommeil : les corrélations ont de quoi s'afficher.
             metrics.hrv = 48 + trend * 6 + (sleep - 7.3) * 4 + noise(5)
             metrics.restingHR = 62 - trend * 3 - (sleep - 7.3) + noise(1.5)
             metrics.mood = (0.15 + (sleep - 7.3) * 0.25 + noise(0.3)).clamped(-1...1)
+            let isGood = metrics.mood! > 0.1
+            metrics.moodLabels = isGood ? [["Calme", "Content", "Fier"][index % 3]] : [["Stressé", "Vidé", "Inquiet"][index % 3]]
+            metrics.moodCauses = isGood ? [["Sport", "Amis", "Famille"][index % 3]] : [["Travail", "Tâches"][index % 2]]
             let trains = [3, 5, 7].contains(weekday)
             if trains {
                 metrics.workoutCount = 1
@@ -43,5 +50,30 @@ public enum DemoData {
             metrics.habitCompletion = noise(1) > -0.4 ? 1 : 0.5
             return metrics
         }
+    }
+
+    /// Nuit fictive cohérente avec les totaux du jour.
+    public static func sleepSegments(for metrics: DayMetrics) -> [SleepSegment] {
+        guard let bedtime = metrics.bedtimeMinutes, let deep = metrics.deepHours, let rem = metrics.remHours, let core = metrics.coreHours else { return [] }
+        var cursor = metrics.day.addingTimeInterval(bedtime * 60)
+        var result: [SleepSegment] = []
+        // Plus de sommeil profond en début de nuit, plus de paradoxal en fin de nuit.
+        for (deepShare, remShare) in [(0.45, 0.08), (0.3, 0.2), (0.2, 0.3), (0.05, 0.42)] {
+            for (stage, hours) in [(SleepStage.core, core / 8), (.deep, deep * deepShare), (.core, core / 8), (.rem, rem * remShare),
+                                   (.awake, (metrics.awakeHours ?? 0) / 4)] where hours > 0 {
+                let interval = DateInterval(start: cursor, duration: hours * 3600)
+                result.append(SleepSegment(stage: stage, interval: interval))
+                cursor = interval.end
+            }
+        }
+        return result
+    }
+
+    public static func sessions(for history: [DayMetrics]) -> [SportSession] {
+        let kinds = [("Renforcement", "figure.strengthtraining.functional"), ("Badminton", "figure.badminton"), ("Vélo", "figure.outdoor.cycle")]
+        return history.filter { $0.workoutCount > 0 }.enumerated().map { index, day in
+            SportSession(id: UUID(), date: day.day.addingTimeInterval(18.5 * 3600), minutes: day.workoutMinutes,
+                         name: kinds[index % 3].0, symbol: kinds[index % 3].1, calories: day.workoutMinutes * 7)
+        }.reversed()
     }
 }

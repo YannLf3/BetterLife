@@ -12,6 +12,7 @@ struct BetterLifeApp: App {
         // (nouvelles données Santé, message de la montre) sans afficher d'écran.
         let model = AppModel()
         _model = State(initialValue: model)
+        AppModel.current = model
         model.start()
     }
 

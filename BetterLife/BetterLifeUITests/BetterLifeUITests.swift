@@ -42,6 +42,8 @@ final class BetterLifeUITests: XCTestCase {
         capture("04-analyses-semaine")
         app.buttons["Mois"].tap()
         capture("05-analyses-mois")
+        app.buttons["1 an"].tap()
+        capture("05b-analyses-an")
         app.buttons["Corrélations"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'r = '")).firstMatch.waitForExistence(timeout: 5))
         capture("06-correlations")
@@ -90,9 +92,88 @@ final class BetterLifeUITests: XCTestCase {
         app.buttons["Enregistrer"].tap()
         XCTAssertTrue(app.staticTexts["Bonne reprise"].waitForExistence(timeout: 5))
         capture("11-habitudes")
+        app.swipeDown()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Suivi : Marche'")).firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Marche"].waitForExistence(timeout: 5))
+        capture("11b-calendrier")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         app.buttons["Badges et niveau"].tap()
-        XCTAssertTrue(app.staticTexts["Première séance"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Première séance'")).firstMatch.waitForExistence(timeout: 5))
         capture("12-badges")
+    }
+
+    @MainActor func testSleepMoodAndReport() {
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Conseil du jour"].waitForExistence(timeout: 20))
+        app.swipeUp()
+        let sleep = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Sommeil'")).firstMatch
+        XCTAssertTrue(sleep.waitForExistence(timeout: 5))
+        sleep.tap()
+        XCTAssertTrue(app.staticTexts["Cette nuit"].waitForExistence(timeout: 5))
+        capture("20-sommeil")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let log = app.buttons["Noter mon humeur"]
+        for _ in 0..<4 where !log.isHittable { app.swipeUp() }
+        log.tap()
+        XCTAssertTrue(app.buttons["Travail"].waitForExistence(timeout: 5))
+        app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.9)
+        app.buttons["Heureux"].tap()
+        capture("21-humeur")
+        app.buttons["Enregistrer"].tap()
+        XCTAssertTrue(app.buttons["Respirer"].waitForExistence(timeout: 5))
+        app.buttons["Respirer"].tap()
+        XCTAssertTrue(app.buttons["Terminer"].waitForExistence(timeout: 5))
+        sleepBriefly(3)
+        capture("22-respiration")
+        app.buttons["Terminer"].tap()
+        for _ in 0..<4 { app.swipeDown() }
+        let mind = app.buttons.matching(NSPredicate(format: "label BEGINSWITH \"État d'esprit\"")).firstMatch
+        for _ in 0..<4 where !mind.isHittable { app.swipeUp() }
+        mind.tap()
+        XCTAssertTrue(app.navigationBars["État d'esprit"].waitForExistence(timeout: 5))
+        capture("23-mental")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let report = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Bilan de la semaine'")).firstMatch
+        for _ in 0..<4 where !report.isHittable { app.swipeUp() }
+        report.tap()
+        XCTAssertTrue(app.navigationBars["Bilans"].waitForExistence(timeout: 5))
+        capture("24-bilan")
+    }
+
+    @MainActor private func sleepBriefly(_ seconds: TimeInterval) { _ = XCTWaiter.wait(for: [expectation(description: "pause")], timeout: seconds) }
+
+    @MainActor func testPlayerAndProgram() {
+        app.launch()
+        tab("Séances")
+        let program = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Programme de reprise'")).firstMatch
+        XCTAssertTrue(program.waitForExistence(timeout: 20))
+        program.tap()
+        app.buttons["Démarrer le programme"].tap()
+        XCTAssertTrue(app.buttons["Arrêter le programme"].waitForExistence(timeout: 5))
+        capture("30-programme")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.staticTexts["Reprise en douceur"].tap()
+        XCTAssertTrue(app.buttons["Commencer"].waitForExistence(timeout: 5))
+        capture("31-seance")
+        app.buttons["Commencer"].tap()
+        XCTAssertTrue(app.staticTexts["Échauffement"].waitForExistence(timeout: 10))
+        capture("32-echauffement")
+        app.buttons["Passer l'échauffement"].tap()
+        XCTAssertTrue(app.buttons["Fait"].waitForExistence(timeout: 5))
+        capture("33-exercice")
+        app.buttons["Fait"].tap()
+        XCTAssertTrue(app.staticTexts["Repos"].waitForExistence(timeout: 5))
+        app.buttons.matching(identifier: "Terminer").firstMatch.tap()
+        let confirm = app.buttons.matching(identifier: "Terminer")
+        XCTAssertTrue(app.staticTexts["Terminer la séance maintenant ?"].waitForExistence(timeout: 5))
+        confirm.element(boundBy: confirm.count - 1).tap()
+        XCTAssertTrue(app.navigationBars["Bravo !"].waitForExistence(timeout: 10))
+        capture("34-resume")
+        app.buttons["Enregistrer"].tap()
+        XCTAssertTrue(app.navigationBars["Reprise en douceur"].waitForExistence(timeout: 10))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.swipeUp()
+        capture("35-historique")
     }
 
     @MainActor func testSettingsAndExport() {

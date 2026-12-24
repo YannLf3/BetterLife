@@ -37,6 +37,8 @@ import SwiftData
     public var rounds: Int
     public var order: Int
     public var stepsData: Data
+    /// `nil` = oui (séances créées avant cette option).
+    public var hasWarmup: Bool?
 
     public init(_ plan: WorkoutPlan, order: Int) {
         id = plan.id
@@ -44,14 +46,16 @@ import SwiftData
         rounds = plan.rounds
         self.order = order
         stepsData = (try? JSONEncoder().encode(plan.steps)) ?? Data()
+        hasWarmup = plan.hasWarmup
     }
 
     public var plan: WorkoutPlan {
-        get { WorkoutPlan(id: id, name: name, rounds: rounds, steps: (try? JSONDecoder().decode([WorkoutStep].self, from: stepsData)) ?? []) }
+        get { WorkoutPlan(id: id, name: name, rounds: rounds, steps: (try? JSONDecoder().decode([WorkoutStep].self, from: stepsData)) ?? [], hasWarmup: hasWarmup) }
         set {
             name = newValue.name
             rounds = newValue.rounds
             stepsData = (try? JSONEncoder().encode(newValue.steps)) ?? stepsData
+            hasWarmup = newValue.hasWarmup
         }
     }
 }
@@ -78,6 +82,7 @@ import SwiftData
     public var planName: String
     public var from: Int
     public var to: Int
+    public var newExerciseID: String?
 
     public init(_ adjustment: Adjustment) {
         id = adjustment.id
@@ -86,10 +91,11 @@ import SwiftData
         planName = adjustment.planName
         from = adjustment.from
         to = adjustment.to
+        newExerciseID = adjustment.newExerciseID
     }
 
     public var adjustment: Adjustment {
-        Adjustment(id: id, date: date, exerciseID: exerciseID, planName: planName, from: from, to: to)
+        Adjustment(id: id, date: date, exerciseID: exerciseID, planName: planName, from: from, to: to, newExerciseID: newExerciseID)
     }
 }
 
@@ -97,11 +103,14 @@ import SwiftData
     @Attribute(.unique) public var id: UUID
     public var date: Date
     public var text: String
+    /// Question du soir à laquelle répond la note.
+    public var prompt: String?
 
-    public init(id: UUID = UUID(), date: Date = .now, text: String) {
+    public init(id: UUID = UUID(), date: Date = .now, text: String, prompt: String? = nil) {
         self.id = id
         self.date = date
         self.text = text
+        self.prompt = prompt
     }
 }
 

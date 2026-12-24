@@ -1,5 +1,31 @@
 import Foundation
 
+public enum SleepStage: String, Codable, CaseIterable, Sendable, Identifiable {
+    case awake, rem, core, deep
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .awake: "Éveil"
+        case .rem: "Paradoxal"
+        case .core: "Léger"
+        case .deep: "Profond"
+        }
+    }
+}
+
+public struct SleepSegment: Equatable, Sendable, Identifiable {
+    public var stage: SleepStage
+    public var interval: DateInterval
+    public var id: String { "\(stage.rawValue)\(interval.start.timeIntervalSince1970)" }
+
+    public init(stage: SleepStage, interval: DateInterval) {
+        self.stage = stage
+        self.interval = interval
+    }
+}
+
 /// Regroupe des intervalles de sommeil bruts (iPhone + montre) en une nuit.
 public enum SleepAnalyzer {
     public struct Night: Equatable, Sendable {
@@ -19,6 +45,14 @@ public enum SleepAnalyzer {
             }
         }
         return result
+    }
+
+    /// Heures par phase pendant la nuit principale.
+    public static func stageHours(_ segments: [SleepSegment], during night: DateInterval) -> [SleepStage: Double] {
+        Dictionary(grouping: segments, by: \.stage).compactMapValues { parts in
+            let hours = merge(parts.compactMap { $0.interval.intersection(with: night) }).reduce(0) { $0 + $1.duration } / 3600
+            return hours > 0 ? hours : nil
+        }
     }
 
     /// Une nuit va de 18 h la veille à 18 h, et compte pour le jour du réveil.

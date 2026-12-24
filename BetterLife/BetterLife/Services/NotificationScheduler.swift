@@ -8,7 +8,7 @@ enum NotificationScheduler {
     }
 
     /// Reprogramme tous les rappels de l'app.
-    static func reschedule(settings: ReminderSettings, waterGoalReached: Bool) async {
+    static func reschedule(settings: ReminderSettings, waterGoalReached: Bool, workouts: [(Date, String)]) async {
         let center = UNUserNotificationCenter.current()
         guard await center.notificationSettings().authorizationStatus == .authorized else { return }
         center.removeAllPendingNotificationRequests()
@@ -22,8 +22,15 @@ enum NotificationScheduler {
             await add("bedtime", title: "Pose les écrans", body: "Coucher dans 30 min.", at: time(settings.bedtimeMinutes), repeats: true)
         }
         if settings.moodEnabled {
-            await add("mood", title: "Comment s'est passée ta journée ?", body: "Note ton état d'esprit dans l'app Pleine conscience.",
+            await add("mood", title: "Comment s'est passée ta journée ?", body: "Prends dix secondes pour noter ton état d'esprit.",
                       at: time(settings.moodMinutes), repeats: true)
+        }
+        if settings.workoutEnabled {
+            for (day, name) in workouts {
+                guard let date = calendar.date(bySettingHour: settings.workoutMinutes / 60, minute: settings.workoutMinutes % 60, second: 0, of: day), date > .now else { continue }
+                await add("workout-\(Int(day.timeIntervalSince1970))", title: name, body: "Ta séance est prévue aujourd'hui.",
+                          at: calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date), repeats: false)
+            }
         }
         if settings.weeklyReportEnabled {
             await add("weekly-report", title: "Ton bilan de la semaine est prêt", body: "Ouvre BetterLife pour le lire.",

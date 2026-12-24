@@ -1,84 +1,51 @@
-//
-//  BetterLifeWidgets.swift
-//  BetterLifeWidgets
-//
-//  Created by Yann LE FLOHIC on 21/12/2026.
-//
-
-import WidgetKit
+import BetterLifeKit
 import SwiftUI
+import WidgetKit
 
-struct Provider: TimelineProvider {
-    func placeholder(in context: Context) -> SimpleEntry {
-        SimpleEntry(date: Date(), emoji: "😀")
-    }
-
-    func getSnapshot(in context: Context, completion: @escaping (SimpleEntry) -> ()) {
-        let entry = SimpleEntry(date: Date(), emoji: "😀")
-        completion(entry)
-    }
-
-    func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> ()) {
-        var entries: [SimpleEntry] = []
-
-        // Generate a timeline consisting of five entries an hour apart, starting from the current date.
-        let currentDate = Date()
-        for hourOffset in 0 ..< 5 {
-            let entryDate = Calendar.current.date(byAdding: .hour, value: hourOffset, to: currentDate)!
-            let entry = SimpleEntry(date: entryDate, emoji: "😀")
-            entries.append(entry)
-        }
-
-        let timeline = Timeline(entries: entries, policy: .atEnd)
-        completion(timeline)
-    }
-
-//    func relevances() async -> WidgetRelevances<Void> {
-//        // Generate a list containing the contexts this widget is relevant in.
-//    }
-}
-
-struct SimpleEntry: TimelineEntry {
+struct ScoreEntry: TimelineEntry {
     let date: Date
-    let emoji: String
+    let snapshot: ScoreSnapshot?
 }
 
-struct BetterLifeWidgetsEntryView : View {
-    var entry: Provider.Entry
+struct ScoreProvider: TimelineProvider {
+    func placeholder(in context: Context) -> ScoreEntry { ScoreEntry(date: .now, snapshot: .placeholder) }
+
+    func getSnapshot(in context: Context, completion: @escaping (ScoreEntry) -> Void) {
+        completion(ScoreEntry(date: .now, snapshot: context.isPreview ? .placeholder : load()))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<ScoreEntry>) -> Void) {
+        let snapshot = load()
+        // Seconde entrée à minuit : le score passe alors en « Hier ».
+        let midnight = Calendar.betterLife.day(1, from: .now)
+        completion(Timeline(entries: [ScoreEntry(date: .now, snapshot: snapshot), ScoreEntry(date: midnight, snapshot: snapshot)], policy: .atEnd))
+    }
+
+    private func load() -> ScoreSnapshot? { SharedStore.load(ScoreSnapshot.self, from: .snapshot) }
+}
+
+private struct ScoreWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: ScoreEntry
 
     var body: some View {
-        VStack {
-            Text("Time:")
-            Text(entry.date, style: .time)
-
-            Text("Emoji:")
-            Text(entry.emoji)
-        }
-    }
-}
-
-struct BetterLifeWidgets: Widget {
-    let kind: String = "BetterLifeWidgets"
-
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: Provider()) { entry in
-            if #available(iOS 17.0, *) {
-                BetterLifeWidgetsEntryView(entry: entry)
-                    .containerBackground(.fill.tertiary, for: .widget)
+        Group {
+            if family == .systemMedium {
+                MediumScoreView(snapshot: entry.snapshot, date: entry.date)
             } else {
-                BetterLifeWidgetsEntryView(entry: entry)
-                    .padding()
-                    .background()
+                SmallScoreView(snapshot: entry.snapshot, date: entry.date)
             }
         }
-        .configurationDisplayName("My Widget")
-        .description("This is an example widget.")
+        .containerBackground(.background, for: .widget)
+        .widgetURL(URL(string: "betterlife://score"))
     }
 }
 
-#Preview(as: .systemSmall) {
-    BetterLifeWidgets()
-} timeline: {
-    SimpleEntry(date: .now, emoji: "😀")
-    SimpleEntry(date: .now, emoji: "🤩")
+struct ScoreWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "ScoreWidget", provider: ScoreProvider()) { ScoreWidgetView(entry: $0) }
+            .configurationDisplayName("Score de forme")
+            .description("Ton score du jour, le détail et la tendance.")
+            .supportedFamilies([.systemSmall, .systemMedium])
+    }
 }

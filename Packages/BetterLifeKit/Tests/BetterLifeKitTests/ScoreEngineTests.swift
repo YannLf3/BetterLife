@@ -96,6 +96,12 @@ private func score(_ history: [DayMetrics], weights: ScoreWeights = .init()) -> 
     #expect(try #require(score(history).subscores[.sleep]) == 80)
 }
 
+@Test func neutralMoodIsNotCalledLow() {
+    var history = stableHistory()
+    history[history.count - 1].mood = 0
+    #expect(!score(history).explanation.lowercased().contains("moral"))
+}
+
 @Test func snapshotRoundTrip() throws {
     let snapshot = ScoreSnapshot(score: score(stableHistory()), trend: [], isDemo: true)
     #expect(try JSONDecoder().decode(ScoreSnapshot.self, from: JSONEncoder().encode(snapshot)) == snapshot)

@@ -146,7 +146,8 @@ public enum ScoreEngine {
         ]
         let present = SubscoreKind.allCases.compactMap { kind in score.subscores[kind].map { (kind, $0) } }
         let best = present.filter { $0.1 >= 70 }.max { $0.1 < $1.1 }
-        let worst = present.filter { $0.1 < 55 }.min { $0.1 < $1.1 }
+        let worst = present.filter { $0.1 < ($0.0 == .mind ? 45 : 55) } // 50 = humeur neutre, pas basse
+            .min { $0.1 < $1.1 }
 
         var text: String = switch (worst, best) {
         case let (worst?, best?): "\(bad[worst.0]!), mais \(good[best.0]!)"

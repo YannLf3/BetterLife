@@ -1,16 +1,7 @@
-//
-//  BetterLifeWatchWidgetsBundle.swift
-//  BetterLifeWatchWidgets
-//
-//  Created by Yann LE FLOHIC on 21/12/2026.
-//
-
-import WidgetKit
 import SwiftUI
+import WidgetKit
 
 @main
 struct BetterLifeWatchWidgetsBundle: WidgetBundle {
-    var body: some Widget {
-        BetterLifeWatchWidgets()
-    }
+    var body: some Widget { ScoreComplication() }
 }

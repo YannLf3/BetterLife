@@ -1,16 +1,7 @@
-//
-//  BetterLifeWidgetsBundle.swift
-//  BetterLifeWidgets
-//
-//  Created by Yann LE FLOHIC on 21/12/2026.
-//
-
-import WidgetKit
 import SwiftUI
+import WidgetKit
 
 @main
 struct BetterLifeWidgetsBundle: WidgetBundle {
-    var body: some Widget {
-        BetterLifeWidgets()
-    }
+    var body: some Widget { ScoreWidget() }
 }

@@ -5,7 +5,7 @@
 
 ## Où on en est
 
-- **Phase actuelle :** Phase 0, étapes 1 à 6 ✅. Étape 7 (1er lancement sur iPhone puis montre) à faire par Yann.
+- **Phase actuelle :** Phase 0, étapes 1 à 6 ✅, 7a (iPhone) ✅. Étape 7b (montre) à faire par Yann.
 - **Prochaine action :** `docs/PHASE0-GUIDE.md` étape 7, puis revenir dans Claude Code.
 - **GitHub :** https://github.com/YannLf3/BetterLife (public, MIT). Pousser après chaque commit si Yann le demande.
 - **En attente de validation :** plan Phase 1 (`docs/PHASE1-PLAN.md`).
@@ -51,6 +51,7 @@
 - Avertissement « Your team has no devices… » = normal avec compte gratuit, disparaît une fois l'iPhone branché et choisi comme destination (schéma **BetterLife** + **iPhone de Yann**).
 - Créé `Packages/BetterLifeKit` (swift-tools 6.2, iOS/watchOS 27, macOS 27 pour tests en ligne de commande). `swift test` : 1 test vert.
 - 2026-12-22 : étape 6 faite, BetterLifeKit lié aux 4 cibles (vérifié dans `project.xcproj`). `xcodebuild` iOS sans signature : **BUILD SUCCEEDED**.
+- 2026-12-22 : étape 7a OK, l'app tourne sur l'iPhone (Hello, world).
 - À faire en début de Phase 1 : passer `SWIFT_VERSION` de 5.0 à 6.0 dans le projet (Xcode fermé). Isolation par défaut = MainActor (réglage Xcode 27).
 
 ## Problèmes connus / points ouverts

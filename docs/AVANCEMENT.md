@@ -5,22 +5,21 @@
 
 ## Où on en est
 
-- **Phase actuelle :** Phase 0, étapes 1 à 6 ✅, 7a (iPhone) ✅. Étape 7b (montre) à faire par Yann.
-- **Prochaine action :** `docs/PHASE0-GUIDE.md` étape 7, puis revenir dans Claude Code.
-- **GitHub :** https://github.com/YannLf3/BetterLife (public, MIT). Pousser après chaque commit si Yann le demande.
-- **En attente de validation :** plan Phase 1 (`docs/PHASE1-PLAN.md`).
+- **Phase actuelle :** code des Phases 1, 2 et 3 (M1 à M10) écrit et testé au simulateur. Reste la vérification sur appareils réels.
+- **Prochaine action (Yann) :** connecter la montre dans Xcode (`docs/PHASE0-GUIDE.md` étape 7), lancer l'app sur iPhone et montre, puis dérouler `docs/VERIFICATIONS.md`.
+- **GitHub :** https://github.com/YannLf3/BetterLife (public, MIT). Commits + push sur `main` au fil des étapes (accord de Yann, 2026-12-24).
 
 ## Tableau de bord
 
 | Phase | Module | Statut |
 |---|---|---|
-| 0 | Mise en place Xcode, cibles, capabilities, package, 1er build | 🟡 en cours |
-| 1 | M1 Score | ⚪ plan proposé |
-| 1 | M2 Complication + widget | ⚪ plan proposé |
-| 1 | M3 Analyses + export | ⚪ plan proposé |
-| 1 | M4 Bilan hebdo | ⚪ plan proposé |
-| 2 | M5 à M9 | ⚪ |
-| 3 | M10 Badges | ⚪ |
+| 0 | Mise en place Xcode, cibles, capabilities, package, 1er build | 🟡 iPhone OK, montre à connecter |
+| 1 | M1 Score | 🟢 codé, à vérifier sur appareil |
+| 1 | M2 Complication + widget | 🟢 codé, à vérifier sur appareil |
+| 1 | M3 Analyses + export | 🟢 codé, à vérifier sur appareil |
+| 1 | M4 Bilan hebdo | 🟢 codé, à vérifier sur appareil |
+| 2 | M5 à M9 | 🟢 codé, à vérifier sur appareil |
+| 3 | M10 Badges | 🟢 codé, à vérifier sur appareil |
 
 ## Décisions et choix (avec raison)
 
@@ -33,6 +32,12 @@
 | 2026-12-21 | Dépôt destiné à être **public** sur GitHub, licence **MIT**, `.gitignore` exclut réglages Xcode perso et tout export de données santé | Demande de Yann |
 | 2026-12-21 | E-mail des commits = adresse noreply GitHub (config locale du dépôt) | Ne pas exposer l'e-mail perso dans l'historique public |
 | 2026-12-21 | Git géré par Claude à la racine `BetterLife-appleWatch/` (case Git d'Xcode décochée) | Un seul dépôt avec docs + code |
+| 2026-12-24 | Toute l'app (M1 à M10) codée d'une traite, style natif sobre | Choix de Yann |
+| 2026-12-24 | Charge d'entraînement « pas encore évaluée » tant qu'on n'a pas bougé 2 des 3 semaines précédentes | En reprise de zéro, le ratio 7 j / 28 j monte à 4 et punirait les premières séances |
+| 2026-12-24 | Pas de score total pendant la calibration (< 7 jours de données) | Un chiffre sans base personnelle serait trompeur |
+| 2026-12-24 | Réglages en JSON (App Group), bibliothèque d'exercices dans le code, au lieu de modèles SwiftData | Plus simple, et lisible par toutes les cibles |
+| 2026-12-24 | Un seul ressenti (1 à 5) par séance, reps modifiables par étape | Saisie rapide sur la montre |
+| 2026-12-24 | Rappels d'eau programmés à dates précises, recalculés à chaque mise à jour | Une notification locale ne peut pas vérifier l'objectif au moment de sonner |
 
 ## Journal
 
@@ -54,6 +59,15 @@
 - 2026-12-22 : étape 7a OK, l'app tourne sur l'iPhone (Hello, world).
 - À faire en début de Phase 1 : passer `SWIFT_VERSION` de 5.0 à 6.0 dans le projet (Xcode fermé). Isolation par défaut = MainActor (réglage Xcode 27).
 
+### 2026-12-24 · Session 2
+- `SWIFT_VERSION` 6.0 sur toutes les cibles, langue de développement `fr`, textes d'autorisation Santé, `BetterLife-Watch-Info.plist` (mode `workout-processing`).
+- `BetterLifeKit` complet : score, sommeil, Santé, analyses, bilan, séances, progression, habitudes, rappels, badges, sauvegarde. 29 tests verts (`swift test`).
+- App iPhone (5 onglets + accueil), widgets, complication, app montre (score, séances guidées, eau, habitudes, note), icône.
+- Tests d'interface : 7 parcours iPhone dont une vraie lecture/écriture dans Santé, 2 parcours montre dont une séance complète. Plus 3 tests d'intégration.
+- Constat iOS 27 : la demande Santé a 2 écrans, et le second présélectionne « 30 derniers jours ». L'accueil explique quoi choisir.
+
 ## Problèmes connus / points ouverts
 
-- À vérifier au 1er build : App Groups et HealthKit acceptés par le compte gratuit (Personal Team).
+- **Non vérifié, demande les vrais appareils** : échange iPhone/montre, complication sur le cadran, vibrations et voix, fréquence cardiaque en séance, bilan par Apple Intelligence, mise à jour en arrière-plan.
+- La mise à jour en arrière-plan demande Réglages > Général > Actualiser en arrière-plan activé pour BetterLife.
+- Si l'app montre est fermée de force avant l'écran de résumé, la séance reste dans Santé mais pas dans l'historique BetterLife.

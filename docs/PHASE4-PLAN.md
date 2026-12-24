@@ -1,6 +1,6 @@
 # Phase 4 : refonte visuelle et améliorations
 
-Validé par Yann le 2026-12-24 : style A (Apple Forme : fond noir, anneaux, couleurs vives), tous les lots.
+Validé par Yann le 2026-12-24 : style sombre et coloré, tous les lots. Identité propre à BetterLife (fleur à quatre pétales, fond bleu nuit) pour rester publiable : voir `APP-STORE.md`.
 
 | Lot | Contenu | Statut |
 |---|---|---|

@@ -49,7 +49,7 @@ struct ScorePage: View {
             ScrollView {
                 if let snapshot = model.payload.snapshot {
                     VStack(spacing: 10) {
-                        ScoreRing(score: snapshot.score, lineWidth: 11).frame(width: 112, height: 112)
+                        ScoreBloom(score: snapshot.score).frame(width: 128, height: 128)
                         let caption = snapshot.caption(at: .now)
                         if !caption.isEmpty { Text(caption).font(.caption2).foregroundStyle(.yellow) }
                         Text(snapshot.score.explanation).font(.footnote).multilineTextAlignment(.center)

@@ -33,13 +33,13 @@ struct TileTitle: View {
     }
 }
 
-/// Fond noir avec un halo coloré en haut de l'écran.
+/// Fond bleu nuit avec un halo coloré en haut de l'écran.
 struct ScreenGlow: View {
     let color: Color
     var body: some View {
         ZStack {
-            Color.black
-            RadialGradient(colors: [color.opacity(0.32), .clear], center: .init(x: 0.5, y: 0.22), startRadius: 0, endRadius: 420)
+            Theme.background
+            RadialGradient(colors: [color.opacity(0.20), .clear], center: .init(x: 0.5, y: 0.22), startRadius: 0, endRadius: 420)
         }
         .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.6), value: color)

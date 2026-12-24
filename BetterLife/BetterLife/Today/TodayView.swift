@@ -43,7 +43,7 @@ struct TodayView: View {
     private func hero(_ score: DayScore) -> some View {
         Button { model.showScoreDetail = true } label: {
             VStack(spacing: 14) {
-                ScoreRings(score: score, lineWidth: 21, progress: progress)
+                ScoreBloom(score: score, progress: progress)
                     .frame(width: 270, height: 270)
                 VStack(spacing: 4) {
                     if let total = score.total {
@@ -124,7 +124,7 @@ struct TodayView: View {
     }
 }
 
-/// Les 7 derniers jours en petits anneaux, comme dans Forme.
+/// Les 7 derniers jours, une petite fleur par jour.
 private struct WeekStrip: View {
     let scores: [DayScore]
 
@@ -135,15 +135,15 @@ private struct WeekStrip: View {
                 VStack(spacing: 6) {
                     Text(score.day.formatted(.dateTime.weekday(.narrow).locale(.french)))
                         .font(.caption2.weight(.bold))
-                        .foregroundStyle(isToday ? .black : .secondary)
-                        .frame(width: 20, height: 20)
-                        .background(isToday ? Color.white : .clear, in: .circle)
-                    ScoreRings(score: score, lineWidth: 3.4, showsTotal: false).frame(width: 36, height: 36)
+                        .foregroundStyle(isToday ? .primary : .secondary)
+                    ScoreBloom(score: score, showsTotal: false).frame(width: 32, height: 32)
                     Text(score.total.map { "\(Int($0.rounded()))" } ?? "–")
                         .font(.system(.caption2, design: .rounded, weight: .semibold)).monospacedDigit()
                         .foregroundStyle(isToday ? .primary : .secondary)
                 }
+                .padding(.vertical, 10)
                 .frame(maxWidth: .infinity)
+                .background(isToday ? Color.white.opacity(0.12) : .clear, in: .rect(cornerRadius: 16, style: .continuous))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(score.day.formatted(.dateTime.weekday(.wide).locale(.french)))
                 .accessibilityValue(score.total.map { "\(Int($0.rounded())) sur 100" } ?? "Pas de score")

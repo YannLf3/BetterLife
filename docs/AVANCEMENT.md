@@ -71,6 +71,8 @@
 - Plan en 6 lots validé, style « Apple Forme ». Mode sombre imposé dans l'app iPhone.
 - Lot 1, écran Aujourd'hui refait : anneaux par sous-score, 7 derniers jours, tuiles, verres d'eau (`UI/Theme.swift`, `Design/Components.swift`). 29 tests du package et le parcours Aujourd'hui passent.
 
+- Yann veut pouvoir publier plus tard sans ressembler à Apple. Anneaux remplacés par une fleur à quatre pétales (`ScoreBloom`), nouvelles couleurs, nouvelle icône sans SF Symbol, mention santé. Règles et liste avant publication : `docs/APP-STORE.md`. Point ouvert : le nom BetterLife est déjà utilisé par d'autres apps.
+
 ## Problèmes connus / points ouverts
 
 - **Non vérifié, demande les vrais appareils** : échange iPhone/montre, complication sur le cadran, vibrations et voix, fréquence cardiaque en séance, bilan par Apple Intelligence, mise à jour en arrière-plan.

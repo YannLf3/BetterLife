@@ -21,7 +21,7 @@ public struct SmallScoreView: View {
 
     public var body: some View {
         VStack(spacing: 6) {
-            ScoreRing(score: snapshot?.score, lineWidth: 11)
+            ScoreBloom(score: snapshot?.score)
             let caption = snapshot?.caption(at: date) ?? "Ouvre l'app"
             Text(caption.isEmpty ? "Forme" : caption).font(.caption.weight(.medium)).foregroundStyle(.secondary)
         }

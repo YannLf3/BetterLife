@@ -9,7 +9,7 @@ struct ScoreDetailView: View {
             if let score = model.today {
                 Section {
                     HStack(spacing: 16) {
-                        ScoreRing(score: score, lineWidth: 9).frame(width: 84, height: 84)
+                        ScoreBloom(score: score).frame(width: 96, height: 96)
                         Text(score.explanation).font(.headline)
                     }
                     if model.settings.demoMode { DemoBadge() }
@@ -22,6 +22,9 @@ struct ScoreDetailView: View {
                     } footer: {
                         Text(Self.explanations[kind] ?? "")
                     }
+                }
+                Section {} footer: {
+                    Text("BetterLife n'est pas un dispositif médical. Le score est une estimation à partir de tes données Santé. Pour toute question de santé, parle à un médecin.")
                 }
             } else {
                 ContentUnavailableView("Pas encore de score", systemImage: "gauge.with.needle")

@@ -140,7 +140,7 @@ private struct HabitEditor: View {
         ("star.fill", "Étoile"), ("book.fill", "Livre"), ("figure.walk", "Marche"), ("leaf.fill", "Feuille"), ("bed.double.fill", "Lit"),
         ("fork.knife", "Repas"), ("cup.and.saucer.fill", "Tasse"), ("pills.fill", "Compléments"), ("music.note", "Musique"),
         ("paintbrush.fill", "Pinceau"), ("phone.fill", "Téléphone"), ("house.fill", "Maison"), ("sun.max.fill", "Soleil"),
-        ("moon.fill", "Lune"), ("iphone.slash", "Sans écran")
+        ("moon.fill", "Lune"), ("eye.slash.fill", "Sans écran")
     ]
 
     var body: some View {

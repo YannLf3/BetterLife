@@ -37,6 +37,18 @@ struct AnalyticsView: View {
                     if period.isWeekly {
                         Text("Un point par semaine : la moyenne de ses jours.").font(.footnote).foregroundStyle(.secondary)
                     }
+                    NavigationLink { InsightsView() } label: {
+                        Card {
+                            HStack {
+                                TileTitle("Ce que tes données racontent", symbol: "lightbulb.fill", color: Theme.habits)
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                            }
+                            Text(model.insights.first?.title ?? "Pas encore de lien net entre tes journées.")
+                                .font(.subheadline).multilineTextAlignment(.leading)
+                        }
+                    }
+                    .buttonStyle(PressableStyle())
                     NavigationLink { CorrelationView() } label: { shortcut("Corrélations", "chart.dots.scatter", Theme.mind) }.buttonStyle(PressableStyle())
                     ForEach(Metric.allCases) { MetricCard(metric: $0, points: points($0), period: period) }
                 }
@@ -75,6 +87,8 @@ extension Metric {
         case .mood, .mindful, .energy: Theme.mind
         case .water: Theme.water
         case .habits: Theme.habits
+        case .steps, .vo2max: Theme.load
+        case .weight: Theme.sleep
         }
     }
 
@@ -82,7 +96,7 @@ extension Metric {
     func isGood(_ change: Double) -> Bool? {
         switch self {
         case .restingHR: change < 0
-        case .energy: nil
+        case .energy, .weight: nil
         default: change > 0
         }
     }
@@ -108,8 +122,16 @@ struct MetricCard: View {
                 }
                 chart.frame(height: 150)
             } else {
-                Text("Pas de données sur cette période.").font(.subheadline).foregroundStyle(.secondary)
+                Text(emptyText).font(.subheadline).foregroundStyle(.secondary)
             }
+        }
+    }
+
+    private var emptyText: String {
+        switch metric {
+        case .vo2max: "Rien sur cette période. La montre l'estime quand tu marches ou cours dehors, au moins 20 minutes."
+        case .weight: "Rien sur cette période. Note ton poids dans l'app Santé, ou utilise une balance connectée."
+        default: "Pas de données sur cette période."
         }
     }
 

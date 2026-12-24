@@ -165,9 +165,20 @@ import SwiftData
     }
 }
 
+/// Forme réellement ressentie un jour, de 1 à 5.
+@Model public final class CheckIn {
+    @Attribute(.unique) public var day: Date
+    public var value: Int
+
+    public init(day: Date, value: Int) {
+        self.day = day
+        self.value = value
+    }
+}
+
 public enum Database {
     public static let schema = Schema([DailyScore.self, WeeklyReport.self, WorkoutTemplate.self, WorkoutLog.self,
-                                       ProgressionEntry.self, JournalEntry.self, Habit.self, HabitLog.self, Badge.self])
+                                       ProgressionEntry.self, JournalEntry.self, Habit.self, HabitLog.self, Badge.self, CheckIn.self])
 
     /// Base dans l'App Group : elle survit à une réinstallation par-dessus depuis Xcode.
     public static func container(inMemory: Bool = false) throws -> ModelContainer {

@@ -145,7 +145,7 @@ final class BetterLifeUITests: XCTestCase {
     @MainActor func testPlayerAndProgram() {
         app.launch()
         tab("Séances")
-        let program = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Programme de reprise'")).firstMatch
+        let program = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Programme de 8 semaines'")).firstMatch
         XCTAssertTrue(program.waitForExistence(timeout: 20))
         program.tap()
         app.buttons["Démarrer le programme"].tap()
@@ -233,5 +233,115 @@ final class BetterLifeUITests: XCTestCase {
         wait(for: [changed], timeout: 15)
         capture("17-sante")
         XCTAssertFalse(app.alerts.firstMatch.exists)
+    }
+
+    @MainActor func testCheckInAndTuning() {
+        app.launch()
+        let four = app.buttons["checkIn-4"]
+        XCTAssertTrue(app.staticTexts["DÉMO : données fictives"].waitForExistence(timeout: 20))
+        for _ in 0..<5 where !four.isHittable { app.swipeUp() }
+        four.tap()
+        XCTAssertTrue(app.staticTexts["En forme. C'est noté."].waitForExistence(timeout: 5))
+        capture("40-ressenti")
+        let detail = app.buttons["scoreDetail"]
+        for _ in 0..<5 where !detail.isHittable { app.swipeDown() }
+        detail.tap()
+        let tuning = app.buttons["Score personnalisé"]
+        for _ in 0..<5 where !tuning.isHittable { app.swipeUp() }
+        tuning.tap()
+        XCTAssertTrue(app.buttons["Utiliser ces poids"].waitForExistence(timeout: 20))
+        capture("41-score-perso")
+    }
+
+    @MainActor func testInsights() {
+        app.launch()
+        tab("Analyses")
+        let insights = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Ce que tes données racontent'")).firstMatch
+        XCTAssertTrue(insights.waitForExistence(timeout: 20))
+        insights.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Les jours où'")).firstMatch.waitForExistence(timeout: 5))
+        capture("42-conclusions")
+    }
+
+    @MainActor func testProgramReview() {
+        app.launchArguments.append("-programDone")
+        app.launch()
+        tab("Séances")
+        let program = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Programme reprise'")).firstMatch
+        XCTAssertTrue(program.waitForExistence(timeout: 20))
+        program.tap()
+        XCTAssertTrue(app.staticTexts["Séances faites"].waitForExistence(timeout: 5))
+        capture("43-avant-apres")
+        let cardio = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cardio'")).firstMatch
+        for _ in 0..<5 where !cardio.isHittable { app.swipeUp() }
+        cardio.tap()
+        let start = app.buttons["Démarrer le programme"]
+        for _ in 0..<5 where !start.isHittable { app.swipeUp() }
+        capture("44-objectif")
+        start.tap()
+        let past = app.staticTexts["Cycles précédents"]
+        for _ in 0..<5 where !past.exists { app.swipeDown() }
+        for _ in 0..<5 where !past.exists { app.swipeUp() }
+        XCTAssertTrue(past.exists)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let added = app.staticTexts["Cardio long"]
+        for _ in 0..<4 where !added.exists { app.swipeUp() }
+        XCTAssertTrue(added.exists)
+    }
+
+    /// App fermée en pleine séance : elle reprend où elle en était, en pause.
+    @MainActor func testWorkoutSurvivesTermination() {
+        app.launch()
+        tab("Séances")
+        XCTAssertTrue(app.staticTexts["Reprise en douceur"].waitForExistence(timeout: 20))
+        app.staticTexts["Reprise en douceur"].tap()
+        app.buttons["Commencer"].tap()
+        XCTAssertTrue(app.buttons["Passer l'échauffement"].waitForExistence(timeout: 10))
+        app.buttons["Passer l'échauffement"].tap()
+        XCTAssertTrue(app.buttons["Fait"].waitForExistence(timeout: 5))
+        app.buttons["Fait"].tap()
+        XCTAssertTrue(app.staticTexts["Repos"].waitForExistence(timeout: 5))
+        app.terminate()
+        app.launchArguments.append("-recover")
+        app.launch()
+        XCTAssertTrue(app.buttons["Reprendre"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Repos"].exists)
+        capture("45-reprise")
+        app.buttons["Reprendre"].tap()
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor func testLargeText() {
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["DÉMO : données fictives"].waitForExistence(timeout: 20))
+        for (index, name) in ["Aujourd'hui", "Analyses", "Séances", "Habitudes", "Réglages"].enumerated() {
+            tab(name)
+            sleepBriefly(1)
+            capture("5\(index)a-grand")
+            app.swipeUp()
+            sleepBriefly(1)
+            capture("5\(index)b-grand")
+        }
+    }
+
+    /// Contrôle automatique d'Apple : libellés, contrastes, tailles de texte et zones tactiles.
+    @MainActor func testAccessibilityAudit() throws {
+        app.launch()
+        XCTAssertTrue(app.staticTexts["DÉMO : données fictives"].waitForExistence(timeout: 20))
+        var found: [String] = []
+        for name in ["Aujourd'hui", "Analyses", "Séances", "Habitudes", "Réglages"] {
+            tab(name)
+            sleepBriefly(1.5)
+            try app.performAccessibilityAudit { issue in
+                found.append("\(name) | \(issue.compactDescription) | \(issue.element?.label ?? "?") | \(issue.element?.elementType.rawValue ?? 0) | \(issue.element?.frame ?? .zero)")
+                return true
+            }
+        }
+        let list = XCTAttachment(string: found.joined(separator: "\n"))
+        list.name = "audit"
+        list.lifetime = .keepAlways
+        add(list)
+        print("AUDIT\n" + found.map { "AUDIT " + $0 }.joined(separator: "\n"))
     }
 }

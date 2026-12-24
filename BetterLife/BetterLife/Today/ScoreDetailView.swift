@@ -23,7 +23,9 @@ struct ScoreDetailView: View {
                         Text(Self.explanations[kind] ?? "")
                     }
                 }
-                Section {} footer: {
+                Section {
+                    NavigationLink { ScoreTuningView() } label: { Label("Score personnalisé", systemImage: "slider.horizontal.3") }
+                } footer: {
                     Text("BetterLife n'est pas un dispositif médical. Le score est une estimation à partir de tes données Santé. Pour toute question de santé, parle à un médecin.")
                 }
             } else {

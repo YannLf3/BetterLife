@@ -33,6 +33,7 @@ public final class WorkoutManager: NSObject {
     @ObservationIgnored private var pausedTotal: TimeInterval = 0
     @ObservationIgnored private var duration: TimeInterval = 0
     @ObservationIgnored private var workoutID: UUID?
+    @ObservationIgnored private var resultID = UUID()
     /// Mode démo : rien n'est écrit dans Santé.
     @ObservationIgnored public var isDemo: () -> Bool = { false }
     /// Appelé quand l'utilisateur enregistre le résumé.
@@ -60,6 +61,7 @@ public final class WorkoutManager: NSObject {
         pausedTotal = 0
         pauseStart = nil
         workoutID = nil
+        resultID = UUID()
         savedInHealth = false
         startDate = .now
         stage = .running
@@ -67,6 +69,10 @@ public final class WorkoutManager: NSObject {
         guard stage == .running else { return }
         Haptics.play(.start)
         beginPhase()
+        startTicker()
+    }
+
+    private func startTicker() {
         ticker = Task { [weak self] in
             while !Task.isCancelled {
                 self?.tick()
@@ -77,6 +83,7 @@ public final class WorkoutManager: NSObject {
 
     private func beginPhase() {
         guard let phase else { return }
+        saveCheckpoint()
         phaseEnd = phase.duration.map { Date.now.addingTimeInterval(Double($0)) }
         remaining = phase.duration
         switch phase.kind {
@@ -160,7 +167,7 @@ public final class WorkoutManager: NSObject {
         Haptics.play(.success)
         if isVoiceEnabled, index >= phases.count { speaker.say("Séance terminée, bravo !") }
         await endHealthSession(discard: results.allSatisfy { $0.done == 0 })
-        if results.allSatisfy({ $0.done == 0 }) { reset() } else { stage = .summary }
+        if results.allSatisfy({ $0.done == 0 }) { reset() } else { showSummary() }
     }
 
     /// Arrêt anticipé : les tours manquants d'un exercice commencé comptent 0.
@@ -176,13 +183,88 @@ public final class WorkoutManager: NSObject {
 
     public func saveSummary(feeling: Int) {
         guard stage == .summary, let plan else { return }
-        onFinish(WorkoutResult(date: startDate, planID: plan.id, planName: plan.name, durationSeconds: duration,
+        onFinish(WorkoutResult(id: resultID, date: startDate, planID: plan.id, planName: plan.name, durationSeconds: duration,
                                steps: results, feeling: feeling, healthKitID: workoutID))
         Haptics.play(.success)
         reset()
     }
 
+    private func showSummary() {
+        stage = .summary
+        saveCheckpoint()
+    }
+
+    // MARK: Reprise après une coupure
+
+    private func saveCheckpoint() {
+        guard let plan else { return }
+        let checkpoint = WorkoutCheckpoint(
+            resultID: resultID, plan: plan, index: index, results: results, startDate: startDate, pausedTotal: pausedTotal, updatedAt: .now,
+            isVoiceEnabled: isVoiceEnabled, isDemo: isDemo(), isSummary: stage == .summary, duration: duration, workoutID: workoutID)
+        try? SharedStore.save(checkpoint, to: .workoutCheckpoint)
+    }
+
+    /// À appeler au lancement : retrouve une séance interrompue par la fermeture de l'app.
+    public func recover() async {
+        guard stage == .idle, let saved = SharedStore.load(WorkoutCheckpoint.self, from: .workoutCheckpoint) else { return }
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-uiTest"), !arguments.contains("-recover") { return SharedStore.delete(.workoutCheckpoint) }
+        #endif
+        guard saved.isDemo == isDemo() else {
+            if saved.isDemo { SharedStore.delete(.workoutCheckpoint) }
+            return
+        }
+        stage = .saving
+        plan = saved.plan
+        phases = saved.plan.phases
+        index = min(saved.index, max(0, phases.count - 1))
+        results = saved.results
+        startDate = saved.startDate
+        pausedTotal = saved.pausedTotal
+        pauseStart = nil
+        isPaused = false
+        isVoiceEnabled = saved.isVoiceEnabled
+        resultID = saved.resultID
+        workoutID = saved.workoutID
+        savedInHealth = saved.workoutID != nil
+        duration = saved.duration
+        heartRate = nil
+        calories = 0
+
+        switch saved.recovery(now: .now) {
+        case .summary:
+            stage = .summary
+        case .resume:
+            await reattachHealthSession()
+            // Le temps où l'app était fermée ne compte pas.
+            pausedTotal += max(0, Date.now.timeIntervalSince(saved.updatedAt))
+            stage = .running
+            beginPhase()
+            startTicker()
+            togglePause() // l'utilisateur repart quand il est prêt
+        case .close:
+            await reattachHealthSession()
+            duration = saved.elapsed
+            fillMissingRounds()
+            let isEmpty = results.allSatisfy { $0.done == 0 }
+            await endHealthSession(discard: isEmpty, at: saved.updatedAt)
+            if isEmpty { reset() } else { showSummary() }
+        }
+    }
+
+    /// Santé garde parfois la séance en cours après un plantage : on s'y raccroche.
+    private func reattachHealthSession() async {
+        guard !isDemo(), let session = try? await HealthKitService.shared.store.recoverActiveWorkoutSession() else { return }
+        let builder = session.associatedWorkoutBuilder()
+        builder.dataSource = HKLiveWorkoutDataSource(healthStore: HealthKitService.shared.store, workoutConfiguration: session.workoutConfiguration)
+        builder.delegate = self
+        self.session = session
+        self.builder = builder
+    }
+
     private func reset() {
+        SharedStore.delete(.workoutCheckpoint)
         stage = .idle
         plan = nil
         phases = []
@@ -194,6 +276,11 @@ public final class WorkoutManager: NSObject {
 
     /// Pas de séance en direct (possible sur iPhone) : on l'enregistre une fois terminée.
     private func saveWithoutSession() async {
+        if let existing = await workoutAlreadyInHealth() {
+            workoutID = existing
+            savedInHealth = true
+            return
+        }
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .functionalStrengthTraining
         configuration.locationType = .indoor
@@ -204,6 +291,14 @@ public final class WorkoutManager: NSObject {
             workoutID = try await builder.finishWorkout()?.uuid
             savedInHealth = workoutID != nil
         } catch { savedInHealth = false }
+    }
+
+    /// Après une coupure, Santé a parfois déjà enregistré la séance : on ne la compte pas deux fois.
+    private func workoutAlreadyInHealth() async -> UUID? {
+        let nearStart = HKQuery.predicateForSamples(withStart: startDate.addingTimeInterval(-5), end: startDate.addingTimeInterval(5), options: .strictStartDate)
+        let ours = NSCompoundPredicate(andPredicateWithSubpredicates: [nearStart, HKQuery.predicateForObjects(from: .default())])
+        let query = HKSampleQueryDescriptor(predicates: [.workout(ours)], sortDescriptors: [SortDescriptor(\.startDate)], limit: 1)
+        return try? await query.result(for: HealthKitService.shared.store).first?.uuid
     }
 
     /// La séance reste faisable si Santé refuse : elle n'y sera simplement pas enregistrée.
@@ -229,7 +324,7 @@ public final class WorkoutManager: NSObject {
         }
     }
 
-    private func endHealthSession(discard: Bool) async {
+    private func endHealthSession(discard: Bool, at end: Date = .now) async {
         defer {
             session = nil
             builder = nil
@@ -241,7 +336,7 @@ public final class WorkoutManager: NSObject {
         session.end()
         if discard { return builder.discardWorkout() }
         do {
-            try await builder.endCollection(at: .now)
+            try await builder.endCollection(at: end)
             workoutID = try await builder.finishWorkout()?.uuid
             savedInHealth = workoutID != nil
         } catch {

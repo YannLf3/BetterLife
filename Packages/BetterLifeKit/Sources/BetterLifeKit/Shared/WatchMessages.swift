@@ -34,6 +34,8 @@ public struct WatchPayload: Codable, Sendable {
     /// Séance prévue ou conseillée aujourd'hui, et conseil du coach.
     public var suggestedPlan: WorkoutPlan?
     public var coachTitle: String?
+    /// Forme ressentie déjà notée aujourd'hui (1 à 5).
+    public var checkIn: Int?
 
     public init(day: Date, snapshot: ScoreSnapshot?, templates: [WorkoutPlan], habits: [HabitItem],
                 waterGoalLiters: Double, voiceEnabled: Bool, isDemo: Bool) {
@@ -60,6 +62,7 @@ public struct WatchPayload: Codable, Sendable {
         for index in habits.indices { habits[index].value = 0 }
         suggestedPlan = nil
         coachTitle = nil
+        checkIn = nil
     }
 }
 
@@ -69,4 +72,5 @@ public enum WatchEvent: Codable, Sendable {
     /// Valeur absolue du jour : recevoir deux fois l'événement ne change rien.
     case habit(id: UUID, day: Date, value: Double)
     case journal(id: UUID, date: Date, text: String)
+    case checkIn(day: Date, value: Int)
 }

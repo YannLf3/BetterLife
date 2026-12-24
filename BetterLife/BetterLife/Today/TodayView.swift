@@ -26,6 +26,8 @@ struct TodayView: View {
                     } else {
                         ProgressView("Lecture de Santé…").padding(60)
                     }
+                    CheckInCard()
+                    if programIsDone { programDoneCard }
                     MoodCard()
                     Card { WaterRow() }
                     reportCard
@@ -66,6 +68,24 @@ struct TodayView: View {
             guard progress == 0 else { return }
             withAnimation(reduceMotion ? nil : .spring(duration: 1.1, bounce: 0.12).delay(0.1)) { progress = 1 }
         }
+    }
+
+    private var programIsDone: Bool {
+        model.settings.currentProgram.map { Calendar.betterLife.daysBetween($0.start, .now) >= 7 * TrainingProgram.weeks($0.goal).count } ?? false
+    }
+
+    private var programDoneCard: some View {
+        NavigationLink { ProgramView() } label: {
+            Card {
+                HStack {
+                    TileTitle("8 semaines terminées", symbol: "flag.checkered", color: Theme.load)
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                }
+                Text("Regarde ton avant / après et choisis la suite.").font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        .buttonStyle(PressableStyle())
     }
 
     private func headline(_ total: Double) -> String {

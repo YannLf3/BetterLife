@@ -1,7 +1,7 @@
 import Foundation
 
 public enum Metric: String, CaseIterable, Identifiable, Sendable {
-    case score, sleep, hrv, restingHR, mood, workouts, energy, water, mindful, habits
+    case score, sleep, hrv, restingHR, mood, workouts, energy, water, mindful, habits, steps, vo2max, weight
 
     public var id: String { rawValue }
 
@@ -17,6 +17,9 @@ public enum Metric: String, CaseIterable, Identifiable, Sendable {
         case .water: "Eau"
         case .mindful: "Pleine conscience"
         case .habits: "Habitudes"
+        case .steps: "Pas"
+        case .vo2max: "VO2 max"
+        case .weight: "Poids"
         }
     }
 
@@ -30,6 +33,9 @@ public enum Metric: String, CaseIterable, Identifiable, Sendable {
         case .workouts, .mindful: "min"
         case .energy: "kcal"
         case .water: "L"
+        case .steps: "pas"
+        case .vo2max: "ml/kg/min"
+        case .weight: "kg"
         }
     }
 
@@ -45,13 +51,16 @@ public enum Metric: String, CaseIterable, Identifiable, Sendable {
         case .water: "drop.fill"
         case .mindful: "leaf.fill"
         case .habits: "checklist"
+        case .steps: "shoeprints.fill"
+        case .vo2max: "lungs.fill"
+        case .weight: "scalemass.fill"
         }
     }
 
     /// Les cumuls quotidiens se lisent en barres, les mesures en courbe.
-    public var isCumulative: Bool { [.workouts, .energy, .water, .mindful].contains(self) }
+    public var isCumulative: Bool { [.workouts, .energy, .water, .mindful, .steps].contains(self) }
 
-    public var digits: Int { self == .sleep || self == .water ? 1 : 0 }
+    public var digits: Int { [.sleep, .water, .vo2max, .weight].contains(self) ? 1 : 0 }
 
     public func value(_ day: DayMetrics, score: DayScore?) -> Double? {
         switch self {
@@ -65,6 +74,9 @@ public enum Metric: String, CaseIterable, Identifiable, Sendable {
         case .water: day.waterLiters
         case .mindful: day.mindfulMinutes
         case .habits: day.habitCompletion.map { $0 * 100 }
+        case .steps: day.steps
+        case .vo2max: day.vo2Max
+        case .weight: day.weightKg
         }
     }
 

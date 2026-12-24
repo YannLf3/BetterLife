@@ -7,6 +7,7 @@ struct SettingsView: View {
     @State private var exported: ExportedFiles?
     @State private var isImporting = false
     @State private var importDone = false
+    @State private var isChoosingFolder = false
 
     var body: some View {
         @Bindable var model = model
@@ -23,6 +24,7 @@ struct SettingsView: View {
                             Slider(value: $model.settings.weights[kind], in: 0...100, step: 5) { Text("Poids \(kind.title)") }.tint(kind.color)
                         }
                     }
+                    NavigationLink("Score personnalisé") { ScoreTuningView() }
                     Button("Rétablir les poids par défaut") { model.settings.weights = ScoreWeights() }
                 } header: {
                     Text("Poids du score")
@@ -52,6 +54,8 @@ struct SettingsView: View {
                     Text("L'export contient tes données de santé : partage-le avec prudence. L'import complète tes données sans rien supprimer.")
                 }
 
+                backupSection
+
                 Section {
                     Toggle("Mode démo", isOn: $model.settings.demoMode)
                 } footer: {
@@ -59,7 +63,8 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Text("BetterLife ne donne pas de conseil médical. Toutes les données restent sur tes appareils.")
+                    NavigationLink("Confidentialité") { PrivacyView() }
+                    Text("BetterLife ne donne pas de conseil médical. Rien n'est envoyé à un serveur.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
@@ -72,6 +77,34 @@ struct SettingsView: View {
                 } catch { model.errorMessage = "Import impossible : ce fichier n'est pas une sauvegarde BetterLife valide." }
             }
             .alert("Sauvegarde importée", isPresented: $importDone) { Button("OK") {} }
+        }
+    }
+
+    /// Section à part : un seul sélecteur de fichiers par vue.
+    private var backupSection: some View {
+        Section {
+            if let name = model.backup.name {
+                LabeledContent("Dossier", value: name)
+                LabeledContent("Dernière sauvegarde", value: model.backup.isWriting ? "en cours…" : model.backup.lastDate.map {
+                    $0.formatted(.dateTime.day().month().hour().minute().locale(.french))
+                } ?? "jamais")
+                if let error = model.backup.lastError { Text(error).font(.footnote).foregroundStyle(.red) }
+                Button("Sauvegarder maintenant") { Task { await model.runBackupIfDue(force: true) } }.disabled(model.backup.isWriting || model.settings.demoMode)
+                Button("Changer de dossier") { isChoosingFolder = true }
+                Button("Arrêter la sauvegarde automatique", role: .destructive) { model.backup.stop() }
+            } else {
+                Button("Choisir un dossier", systemImage: "folder.badge.plus") { isChoosingFolder = true }
+            }
+        } header: {
+            Text("Sauvegarde automatique")
+        } footer: {
+            Text("Une fois par semaine, à l'ouverture de l'app. Les 8 dernières sont gardées. Elle contient tes séances, tes notes, tes habitudes, tes réponses du soir et tes réglages, sans les mesures lues dans Santé. Le fichier n'est pas chiffré par BetterLife.")
+        }
+        .fileImporter(isPresented: $isChoosingFolder, allowedContentTypes: [.folder]) { result in
+            do {
+                try model.backup.choose(result.get())
+                Task { await model.runBackupIfDue(force: true) }
+            } catch { model.errorMessage = "Dossier inutilisable : \(error.localizedDescription)" }
         }
     }
 

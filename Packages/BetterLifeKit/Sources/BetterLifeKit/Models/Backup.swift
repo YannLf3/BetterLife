@@ -12,6 +12,8 @@ public struct Backup: Codable {
     public struct HabitValue: Codable { var habitID: UUID; var day: Date; var value: Double }
     public struct BadgeItem: Codable { var id: String; var date: Date }
 
+    public struct CheckInItem: Codable { var day: Date; var value: Int }
+
     public var version = 1
     public var exportedAt = Date.now
     public var settings: AppSettings
@@ -25,6 +27,7 @@ public struct Backup: Codable {
     public var habits: [HabitItem]
     public var habitValues: [HabitValue]
     public var badges: [BadgeItem]
+    public var checkIns: [CheckInItem]?
 
     public init(context: ModelContext, settings: AppSettings, metrics: [DayMetrics]) throws {
         self.settings = settings
@@ -40,6 +43,7 @@ public struct Backup: Codable {
         }
         habitValues = try context.fetch(FetchDescriptor<HabitLog>()).map { HabitValue(habitID: $0.habitID, day: $0.day, value: $0.value) }
         badges = try context.fetch(FetchDescriptor<Badge>()).map { BadgeItem(id: $0.id, date: $0.date) }
+        checkIns = try context.fetch(FetchDescriptor<CheckIn>(sortBy: [SortDescriptor(\.day)])).map { CheckInItem(day: $0.day, value: $0.value) }
     }
 
     /// Fusionne la sauvegarde : met à jour ce qui existe, ajoute le reste, ne supprime rien.
@@ -57,7 +61,18 @@ public struct Backup: Codable {
         }
         habitValues.forEach { context.insert(HabitLog(habitID: $0.habitID, day: $0.day, value: $0.value)) }
         badges.forEach { context.insert(Badge(id: $0.id, date: $0.date)) }
+        checkIns?.forEach { context.insert(CheckIn(day: $0.day, value: $0.value)) }
         try context.save()
+    }
+
+    /// Version sans rien de ce qui vient de Santé : le dossier choisi peut être dans iCloud,
+    /// et Apple interdit d'y ranger des données de santé. L'app relit Santé après une restauration.
+    public func withoutHealthData() -> Backup {
+        var copy = self
+        copy.metrics = []
+        copy.scores = []
+        copy.reports = []
+        return copy
     }
 
     public func encoded() throws -> Data {

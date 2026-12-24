@@ -63,7 +63,8 @@ public struct WeeklyRecap: Codable, Equatable, Sendable {
     /// Données transmises à l'IA locale : uniquement ce qui a été mesuré.
     public var promptText: String {
         var lines = Metric.allCases.compactMap { metric -> String? in
-            guard let value = self[metric].current else { return nil }
+            // Le poids varie trop d'un jour à l'autre pour être commenté chaque semaine.
+            guard metric != .weight, let value = self[metric].current else { return nil }
             var line = "- \(metric.title) (\(metric == .workouts ? "total" : "moyenne")) : \(metric.format(value))"
             if let change = self[metric].change { line += ", \(change >= 0 ? "+" : "")\(change.french()) % par rapport à la semaine d'avant" }
             return line

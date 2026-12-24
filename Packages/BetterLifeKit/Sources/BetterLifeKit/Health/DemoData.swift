@@ -48,8 +48,19 @@ public enum DemoData {
             metrics.waterLiters = ((1.8 + noise(0.7)) * 4).rounded() / 4
             metrics.mindfulMinutes = index % 3 == 0 ? 10 : nil
             metrics.habitCompletion = noise(1) > -0.4 ? 1 : 0.5
+            metrics.steps = (6500 + trend * 1800 + noise(2500)).rounded()
+            if index % 9 == 0 { metrics.vo2Max = 38 + trend * 4 + noise(0.5) }
+            if index % 7 == 0 { metrics.weightKg = 78 - trend * 2 + noise(0.4) }
             return metrics
         }
+    }
+
+    /// Réponses fictives à « ta forme réelle », surtout liées à l'humeur : le réglage du score a de quoi s'afficher.
+    public static func checkIns(for scores: [DayScore]) -> [Date: Int] {
+        Dictionary(uniqueKeysWithValues: scores.dropLast().suffix(45).compactMap { score in
+            guard let sleep = score.subscores[.sleep], let mind = score.subscores[.mind] else { return nil }
+            return (score.day, Int(((sleep * 0.1 + mind * 0.9) / 20).rounded()).clamped(1...5))
+        })
     }
 
     /// Nuit fictive cohérente avec les totaux du jour.

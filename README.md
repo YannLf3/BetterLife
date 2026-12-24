@@ -3,7 +3,7 @@
 App iOS + watchOS personnelle de remise en forme physique et mentale : score de forme du jour (sommeil, récupération, état d'esprit, charge d'entraînement), analyses, bilan hebdo, séances guidées sur l'Apple Watch.
 
 - Swift 6, SwiftUI, SwiftData, HealthKit, Swift Charts, WidgetKit. Aucune dépendance tierce.
-- Toutes les données restent **sur l'appareil** (pas de serveur, pas d'iCloud).
+- Toutes les données restent **sur l'appareil** (pas de serveur, pas de compte). Sauvegarde automatique facultative dans un dossier choisi, sans les mesures de Santé. [Confidentialité](docs/CONFIDENTIALITE.md).
 - Projet personnel, non publié sur l'App Store. Pas de conseil médical.
 
 ## Documentation

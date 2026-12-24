@@ -47,4 +47,50 @@ struct BetterLifeTests {
         try other.importBackup(from: files[0])
         #expect(try other.context.fetchCount(FetchDescriptor<WorkoutTemplate>()) == DefaultPlans.all.count)
     }
+
+    @Test func checkInFromWatchReplacesPreviousAnswer() async throws {
+        let model = AppModel(inMemory: true)
+        await model.refresh()
+        model.settings.demoMode = false
+        let day = Calendar.betterLife.startOfDay(for: .now)
+        model.handle(.checkIn(day: day, value: 2))
+        model.handle(.checkIn(day: day, value: 5))
+        #expect(try model.context.fetch(FetchDescriptor<CheckIn>()).map(\.value) == [5])
+    }
+
+    @Test func newProgramAddsItsPlansOnceAndArchivesTheOldOne() throws {
+        let model = AppModel(inMemory: true)
+        model.seedDefaults()
+        let old = Calendar.betterLife.day(-56, from: Calendar.betterLife.startOfWeek(for: .now))
+        model.startProgram(.restart, on: old)
+        model.startProgram(.strength, on: .now)
+        model.startProgram(.strength, on: .now)
+        #expect(model.settings.pastPrograms.map(\.goal) == [.restart])
+        let ids = try model.context.fetch(FetchDescriptor<WorkoutTemplate>()).map(\.id)
+        #expect(ids.count == DefaultPlans.all.count + 2)
+        #expect(Set(ids).count == ids.count)
+    }
+
+    @Test func backupFolderIsRememberedAndWritten() async throws {
+        let suite = "backup-test-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        let model = AppModel(inMemory: true)
+        model.seedDefaults()
+        let data = try Backup(context: model.context, settings: model.settings, metrics: []).withoutHealthData().encoded()
+
+        try BackupFolder(defaults: defaults).choose(url)
+        let folder = BackupFolder(defaults: defaults) // comme après un redémarrage
+        #expect(folder.isEnabled)
+        await folder.write(data)
+        #expect(folder.lastError == nil)
+        #expect(folder.lastDate != nil)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: url.path).count == 1)
+
+        try FileManager.default.removeItem(at: url)
+        await folder.write(data)
+        #expect(folder.lastError != nil)
+    }
 }

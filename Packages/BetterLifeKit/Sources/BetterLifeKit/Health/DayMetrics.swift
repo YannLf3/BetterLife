@@ -31,6 +31,11 @@ public struct DayMetrics: Codable, Equatable, Sendable, Identifiable {
     public var moodLabels: [String]?
     public var moodCauses: [String]?
 
+    /// Endurance (ml/kg/min), mesurée par la montre pendant une marche ou une course dehors.
+    public var vo2Max: Double?
+    public var weightKg: Double?
+    public var steps: Double?
+
     public var id: Date { day }
 
     public init(day: Date) { self.day = day }

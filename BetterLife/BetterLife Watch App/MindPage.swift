@@ -5,20 +5,25 @@ struct MindPage: View {
     @Environment(WatchModel.self) private var model
     @State private var isBreathing = false
     @State private var isLogging = false
+    @State private var isCheckingIn = false
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 10) {
+            ScrollView { VStack(spacing: 10) {
                 Button { isBreathing = true } label: { Label("Respirer 2 min", systemImage: "wind") }.tint(Theme.sleep)
                 Button { isLogging = true } label: { Label("Mon humeur", systemImage: "face.smiling") }.tint(Theme.mind)
-                Text("Enregistré dans Santé.").font(.caption2).foregroundStyle(.secondary)
-            }
+                Button { isCheckingIn = true } label: {
+                    Label(model.payload.checkIn.map { "Ma forme : \($0)/5" } ?? "Ma forme réelle", systemImage: "hand.raised.fingers.spread.fill")
+                }
+                .tint(Theme.habits)
+            } }
             .buttonStyle(.borderedProminent)
             .foregroundStyle(.black)
             .navigationTitle("Mental")
         }
         .fullScreenCover(isPresented: $isBreathing) { WatchBreathing() }
         .sheet(isPresented: $isLogging) { WatchMood() }
+        .sheet(isPresented: $isCheckingIn) { WatchCheckIn() }
     }
 }
 
@@ -63,6 +68,25 @@ private struct WatchMood: View {
                 Task { await model.saveMood(valence) }
                 dismiss()
             } label: { Label(title, systemImage: symbol) }
+        }
+    }
+}
+
+private struct WatchCheckIn: View {
+    @Environment(WatchModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        List((1...5).reversed(), id: \.self) { value in
+            Button {
+                model.saveCheckIn(value)
+                dismiss()
+            } label: {
+                HStack {
+                    Text("\(value)").font(.system(.title3, design: .rounded, weight: .bold)).foregroundStyle(Theme.habits).frame(width: 28)
+                    Text(CheckInText.labels[value - 1])
+                }
+            }
         }
     }
 }

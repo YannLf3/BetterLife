@@ -16,7 +16,7 @@ struct WorkoutsView: View {
                 Section {
                     WeekPlanRow(week: model.week)
                     NavigationLink { ProgramView() } label: { programLabel }
-                } header: { HStack { Text("Ma semaine"); Spacer(); DemoBadge() } }
+                } header: { HStack { Text("Ma semaine"); Spacer(); DemoBadge(isShort: true) } }
 
                 Section {
                     ForEach(templates) { template in
@@ -80,18 +80,18 @@ struct WorkoutsView: View {
     }
 
     private var programLabel: some View {
-        let start = model.settings.programStart
-        let current = start.flatMap { ReturnProgram.week(on: .now, start: $0) }
+        let run = model.settings.currentProgram
+        let current = run.flatMap { TrainingProgram.week(on: .now, start: $0.start, goal: $0.goal) }
         return VStack(alignment: .leading, spacing: 4) {
-            TileTitle("Programme de reprise", symbol: "flag.checkered", color: Theme.load)
+            TileTitle(run.map { "Programme \($0.goal.title.lowercased())" } ?? "Programme de 8 semaines", symbol: "flag.checkered", color: Theme.load)
             Group {
                 if let current {
                     Text("Semaine \(current.number) sur 8 : \(current.title)")
                     ProgressView(value: Double(current.number), total: 8).tint(Theme.load)
-                } else if let start, start > .now {
-                    Text("Commence le \(start.formatted(.dateTime.day().month(.wide).locale(.french)))")
+                } else if let run, run.start > .now {
+                    Text("Commence le \(run.start.formatted(.dateTime.day().month(.wide).locale(.french)))")
                 } else {
-                    Text(start == nil ? "8 semaines pour s'y remettre en douceur" : "Programme terminé, bravo !")
+                    Text(run == nil ? "Reprise, force, cardio ou souplesse" : "Terminé, bravo ! Vois ton avant / après")
                 }
             }
             .font(.subheadline).foregroundStyle(.secondary)

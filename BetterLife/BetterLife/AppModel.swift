@@ -26,6 +26,9 @@ final class AppModel {
     private(set) var sessions: [SportSession] = []
     private(set) var week: [PlannedDay] = []
     private(set) var advice: CoachAdvice?
+    /// Forme ressentie notée le soir, par jour (1 à 5).
+    private(set) var checkIns: [Date: Int] = [:]
+    private(set) var insights: [Insight] = []
     private(set) var hasLoaded = false
     /// Bilan fictif, jamais enregistré.
     private(set) var demoReport: String?
@@ -35,6 +38,7 @@ final class AppModel {
     var showScoreDetail = false
 
     let workout = WorkoutManager.shared
+    let backup = BackupFolder()
     @ObservationIgnored private let health = HealthKitService.shared
     @ObservationIgnored private let watch = WatchSync()
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
@@ -42,6 +46,8 @@ final class AppModel {
     @ObservationIgnored private var settingsTask: Task<Void, Never>?
     @ObservationIgnored private var isGeneratingReport = false
     @ObservationIgnored private var isObserving = false
+    /// Réponses données en mode démo : en mémoire seulement.
+    @ObservationIgnored private var demoCheckIns: [Date: Int] = [:]
     /// Tests d'interface : base en mémoire, rien n'est écrit sur le disque.
     @ObservationIgnored private let isUITest: Bool
 
@@ -61,6 +67,9 @@ final class AppModel {
         if isUITest, !ProcessInfo.processInfo.arguments.contains("-onboarding") {
             loaded.demoMode = true
             loaded.onboardingDone = true
+        }
+        if isUITest, ProcessInfo.processInfo.arguments.contains("-programDone") {
+            loaded.programStart = Calendar.betterLife.day(-63, from: Calendar.betterLife.startOfWeek(for: .now))
         }
         settings = loaded
 
@@ -86,12 +95,14 @@ final class AppModel {
     }
 
     func becameActive() async {
+        await workout.recover()
         if settings.onboardingDone, !settings.demoMode {
             // Sans effet visible si tout a déjà été demandé.
             try? await health.requestAuthorization()
         }
         await refresh()
         await generateWeeklyReportIfNeeded()
+        await runBackupIfDue()
     }
 
     func finishOnboarding(demo: Bool) async {
@@ -185,6 +196,8 @@ final class AppModel {
             try applyHabits()
             scores = ScoreEngine.scores(history: metrics, sleepGoal: settings.sleepGoalHours, weights: settings.weights)
             try updateCoach()
+            try updateCheckIns()
+            insights = InsightEngine.insights(metrics)
             if settings.demoMode {
                 let calendar = Calendar.betterLife
                 demoReport = RuleBasedReport.text(for: recap(weekStart: calendar.day(-7, from: calendar.startOfWeek(for: .now))))
@@ -194,6 +207,14 @@ final class AppModel {
             }
         } catch { report(error) }
         publish()
+    }
+
+    private func updateCheckIns() throws {
+        if settings.demoMode {
+            checkIns = DemoData.checkIns(for: scores).merging(demoCheckIns) { $1 }
+        } else {
+            checkIns = Dictionary(try context.fetch(FetchDescriptor<CheckIn>()).map { ($0.day, $0.value) }, uniquingKeysWith: { $1 })
+        }
     }
 
     private func updateCoach() throws {
@@ -280,6 +301,7 @@ final class AppModel {
                 waterGoalLiters: settings.waterGoalLiters, voiceEnabled: settings.voiceEnabled, isDemo: settings.demoMode)
             payload.suggestedPlan = advice?.plan
             payload.coachTitle = advice?.title
+            payload.checkIn = checkIns[day]
             try watch.send(payload)
         } catch { report(error) }
     }
@@ -362,6 +384,49 @@ final class AppModel {
         return (try? await health.sleepSegments(for: day.day)) ?? []
     }
 
+    /// Forme réellement ressentie, de 1 à 5. Une seule réponse par jour.
+    func saveCheckIn(_ value: Int, day: Date = Calendar.betterLife.startOfDay(for: .now)) {
+        let value = value.clamped(1...5)
+        do {
+            if settings.demoMode {
+                demoCheckIns[day] = value
+            } else {
+                context.insert(CheckIn(day: day, value: value)) // jour unique : remplace la réponse précédente
+                try context.save()
+            }
+            recompute()
+        } catch { report(error) }
+    }
+
+    // MARK: Programme
+
+    /// Démarre un cycle et ajoute ses séances à « Mes séances », pour que leur difficulté progresse.
+    func startProgram(_ goal: TrainingGoal, on start: Date) {
+        stopProgram()
+        do {
+            let templates = try context.fetch(FetchDescriptor<WorkoutTemplate>(sortBy: [SortDescriptor(\.order)]))
+            let known = Set(templates.map(\.id))
+            for (index, plan) in TrainingProgram.plans(goal).filter({ !known.contains($0.id) }).enumerated() {
+                context.insert(WorkoutTemplate(plan, order: (templates.last?.order ?? -1) + 1 + index))
+            }
+            try context.save()
+        } catch { return report(error) }
+        settings.programGoal = goal
+        settings.programStart = Calendar.betterLife.startOfWeek(for: start)
+    }
+
+    /// Un cycle d'au moins 4 semaines reste consultable.
+    func stopProgram() {
+        guard let run = settings.currentProgram else { return }
+        if Calendar.betterLife.daysBetween(run.start, .now) >= 28, !settings.pastPrograms.contains(run) { settings.pastPrograms.append(run) }
+        settings.programStart = nil
+    }
+
+    func review(_ run: ProgramRun) -> ProgramReview? {
+        let results = ((try? context.fetch(FetchDescriptor<WorkoutLog>())) ?? []).compactMap(\.result)
+        return ProgramReview(run: run, metrics: metrics, results: results, workoutDates: sessions.map(\.date) + results.map(\.date))
+    }
+
     // MARK: Séances
 
     func startWorkout(_ plan: WorkoutPlan) {
@@ -408,6 +473,8 @@ final class AppModel {
             case let .journal(id, date, text):
                 context.insert(JournalEntry(id: id, date: date, text: text))
                 try context.save()
+            case let .checkIn(day, value):
+                saveCheckIn(value, day: day)
             }
         } catch { report(error) }
     }
@@ -452,6 +519,15 @@ final class AppModel {
     }
 
     // MARK: Sauvegarde
+
+    func runBackupIfDue(force: Bool = false) async {
+        guard settings.onboardingDone, !settings.demoMode, !isUITest, backup.isEnabled, force || AutoBackup.isDue(last: backup.lastDate) else { return }
+        do {
+            let copy = try Backup(context: context, settings: settings, metrics: []).withoutHealthData()
+            await backup.write(try copy.encoded())
+            if let warning = backup.lateWarning() { errorMessage = warning }
+        } catch { report(error) }
+    }
 
     /// Écrit les deux fichiers d'export et renvoie leurs adresses.
     func exportFiles() throws -> [URL] {

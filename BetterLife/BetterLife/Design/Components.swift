@@ -13,6 +13,7 @@ struct Card<Content: View>: View {
 }
 
 struct TileTitle: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: String
     let symbol: String
     let color: Color
@@ -26,7 +27,7 @@ struct TileTitle: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: symbol)
-            Text(title).lineLimit(1).minimumScaleFactor(0.8)
+            Text(title).lineLimit(typeSize.isAccessibilitySize ? 3 : 1).multilineTextAlignment(.leading).minimumScaleFactor(0.8)
         }
         .font(.system(.subheadline, design: .rounded, weight: .semibold))
         .foregroundStyle(color)
@@ -138,7 +139,7 @@ struct ChangeLabel: View {
     let isGood: Bool?
     var body: some View {
         let color: Color = abs(change) < 3 ? .secondary : isGood.map { $0 ? Theme.load : Theme.recovery } ?? .secondary
-        Label("\(change >= 0 ? "+" : "")\(change.french()) %", systemImage: abs(change) < 3 ? "equal" : change > 0 ? "arrow.up.right" : "arrow.down.right")
+        Label("\(change.rounded() > 0 ? "+" : "")\((change.rounded() + 0).french()) %", systemImage: abs(change) < 3 ? "equal" : change > 0 ? "arrow.up.right" : "arrow.down.right")
             .font(.system(.footnote, design: .rounded, weight: .semibold)).foregroundStyle(color)
     }
 }

@@ -16,6 +16,11 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var trainingDays: Set<Int> = [2, 4, 7]
     /// Lundi de la première semaine du programme de reprise.
     public var programStart: Date?
+    public var programGoal = TrainingGoal.restart
+    /// Cycles précédents, pour revoir leur bilan.
+    public var pastPrograms: [ProgramRun] = []
+
+    public var currentProgram: ProgramRun? { programStart.map { ProgramRun(goal: programGoal, start: $0) } }
 
     public init() {}
 
@@ -34,6 +39,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         reminders = try c.decodeIfPresent(ReminderSettings.self, forKey: .reminders) ?? d.reminders
         trainingDays = try c.decodeIfPresent(Set<Int>.self, forKey: .trainingDays) ?? d.trainingDays
         programStart = try c.decodeIfPresent(Date.self, forKey: .programStart)
+        programGoal = try c.decodeIfPresent(TrainingGoal.self, forKey: .programGoal) ?? d.programGoal
+        pastPrograms = try c.decodeIfPresent([ProgramRun].self, forKey: .pastPrograms) ?? d.pastPrograms
     }
 }
 
@@ -77,6 +84,7 @@ public enum SharedStore {
         case snapshot = "snapshot.json"
         case watchPayload = "watch-payload.json"
         case water = "water.json"
+        case workoutCheckpoint = "workout-checkpoint.json"
     }
 
     public static func load<T: Decodable>(_ type: T.Type, from file: File) -> T? {
@@ -87,6 +95,8 @@ public enum SharedStore {
     public static func save(_ value: some Encodable, to file: File) throws {
         try JSONEncoder().encode(value).write(to: url(file), options: .atomic)
     }
+
+    public static func delete(_ file: File) { try? FileManager.default.removeItem(at: url(file)) }
 
     private static func url(_ file: File) -> URL {
         AppGroup.containerURL.appending(path: file.rawValue)

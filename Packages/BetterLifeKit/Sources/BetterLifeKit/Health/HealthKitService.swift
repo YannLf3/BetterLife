@@ -13,6 +13,7 @@ public final class HealthKitService: Sendable {
         HKQuantityType(.heartRateVariabilitySDNN), HKQuantityType(.restingHeartRate), HKQuantityType(.heartRate),
         HKQuantityType(.activeEnergyBurned), HKQuantityType(.appleExerciseTime), HKQuantityType(.dietaryWater),
         HKQuantityType(.workoutEffortScore), HKQuantityType(.estimatedWorkoutEffortScore),
+        HKQuantityType(.vo2Max), HKQuantityType(.bodyMass), HKQuantityType(.stepCount),
         HKObjectType.stateOfMindType(), HKObjectType.workoutType()
     ]
 
@@ -104,6 +105,9 @@ public final class HealthKitService: Sendable {
         async let energy = daily(.activeEnergyBurned, unit: .kilocalorie(), options: .cumulativeSum, from: start)
         async let exercise = daily(.appleExerciseTime, unit: .minute(), options: .cumulativeSum, from: start)
         async let water = waterByDay(since: start)
+        async let vo2 = daily(.vo2Max, unit: HKUnit(from: "ml/kg*min"), options: .discreteAverage, from: start)
+        async let weight = daily(.bodyMass, unit: .gramUnit(with: .kilo), options: .discreteAverage, from: start)
+        async let steps = daily(.stepCount, unit: .count(), options: .cumulativeSum, from: start)
 
         let asleep = HKCategoryValueSleepAnalysis.allAsleepValues.map(\.rawValue)
         let sleep = try await sleepSamples
@@ -118,6 +122,7 @@ public final class HealthKitService: Sendable {
         let mindfulByDay = Dictionary(grouping: try await mindfulSamples) { calendar.startOfDay(for: $0.startDate) }
         let effortList = try await efforts
         let (restingByDay, energyByDay, exerciseByDay, waterByDay) = try await (resting, energy, exercise, water)
+        let (vo2ByDay, weightByDay, stepsByDay) = try await (vo2, weight, steps)
 
         // Index par jour : évite de reparcourir tous les échantillons pour chaque jour.
         let hrvByDay = Dictionary(grouping: hrv) { calendar.startOfDay(for: $0.0) }
@@ -171,6 +176,9 @@ public final class HealthKitService: Sendable {
             metrics.activeEnergy = energyByDay[day]
             metrics.exerciseMinutes = exerciseByDay[day]
             metrics.waterLiters = waterByDay[day]
+            metrics.vo2Max = vo2ByDay[day]
+            metrics.weightKg = weightByDay[day]
+            metrics.steps = stepsByDay[day]
             metrics.mindfulMinutes = mindfulByDay[day].map { $0.reduce(0) { $0 + $1.endDate.timeIntervalSince($1.startDate) } / 60 }
             return metrics
         }

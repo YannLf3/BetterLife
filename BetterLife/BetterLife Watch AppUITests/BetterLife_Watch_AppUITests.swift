@@ -51,4 +51,26 @@ final class BetterLife_Watch_AppUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Ressenti"].waitForExistence(timeout: 10))
         capture(app, "watch-resume")
     }
+
+    @MainActor func testCheckIn() {
+        let app = launch(["-page", "mind"])
+        let button = app.buttons["Ma forme réelle"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        if !button.isHittable { app.swipeUp() }
+        button.tap()
+        let answer = app.buttons.matching(NSPredicate(format: "label CONTAINS 'En forme'")).firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 5))
+        capture(app, "watch-ressenti")
+        answer.tap()
+        XCTAssertTrue(app.buttons["Ma forme : 4/5"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor func testWorkoutSurvivesTermination() {
+        var app = launch(["-startWorkout", "YES"])
+        XCTAssertTrue(app.staticTexts["Échauffement"].waitForExistence(timeout: 30))
+        app.terminate()
+        app = launch(["-recover"])
+        XCTAssertTrue(app.buttons["Reprendre"].waitForExistence(timeout: 30))
+        capture(app, "watch-reprise")
+    }
 }

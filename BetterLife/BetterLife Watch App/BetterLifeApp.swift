@@ -23,6 +23,9 @@ struct BetterLifeWatchApp: App {
 final class AppDelegate: NSObject, WKApplicationDelegate {
     func applicationDidFinishLaunching() { WatchModel.shared.activate() }
 
+    /// watchOS relance l'app après un plantage en pleine séance.
+    func handleActiveWorkoutRecovery() { Task { await WorkoutManager.shared.recover() } }
+
     /// watchOS réveille l'app quand l'iPhone envoie un score : la complication se met à jour.
     func handle(_ backgroundTasks: Set<WKRefreshBackgroundTask>) {
         for task in backgroundTasks {

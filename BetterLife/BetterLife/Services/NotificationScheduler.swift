@@ -22,7 +22,7 @@ enum NotificationScheduler {
             await add("bedtime", title: "Pose les écrans", body: "Coucher dans 30 min.", at: time(settings.bedtimeMinutes), repeats: true)
         }
         if settings.moodEnabled {
-            await add("mood", title: "Comment s'est passée ta journée ?", body: "Prends dix secondes pour noter ton état d'esprit.",
+            await add("mood", title: "Comment s'est passée ta journée ?", body: "Prends dix secondes pour noter ton humeur et ta forme réelle.",
                       at: time(settings.moodMinutes), repeats: true)
         }
         if settings.workoutEnabled {

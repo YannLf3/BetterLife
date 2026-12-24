@@ -47,12 +47,12 @@ private func score(_ total: Double?, recovery: Double = 80) -> DayScore {
 }
 
 @Test func programCoversEightWeeks() {
-    #expect(ReturnProgram.week(on: calendar.day(-1, from: monday), start: monday) == nil)
-    #expect(ReturnProgram.week(on: monday, start: monday)?.number == 1)
-    #expect(ReturnProgram.week(on: calendar.day(55, from: monday), start: monday)?.number == 8)
-    #expect(ReturnProgram.week(on: calendar.day(56, from: monday), start: monday) == nil)
-    #expect(ReturnProgram.suggestedStart(now: monday) == monday)
-    #expect(ReturnProgram.suggestedStart(now: calendar.day(1, from: monday)) == calendar.day(7, from: monday))
+    #expect(TrainingProgram.week(on: calendar.day(-1, from: monday), start: monday) == nil)
+    #expect(TrainingProgram.week(on: monday, start: monday)?.number == 1)
+    #expect(TrainingProgram.week(on: calendar.day(55, from: monday), start: monday)?.number == 8)
+    #expect(TrainingProgram.week(on: calendar.day(56, from: monday), start: monday) == nil)
+    #expect(TrainingProgram.suggestedStart(now: monday) == monday)
+    #expect(TrainingProgram.suggestedStart(now: calendar.day(1, from: monday)) == calendar.day(7, from: monday))
 }
 
 @Test func plannerPlacesProgramSessions() {

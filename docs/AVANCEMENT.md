@@ -5,22 +5,23 @@
 
 ## Où on en est
 
-- **Phase actuelle :** Phase 4, refonte visuelle et améliorations (`docs/PHASE4-PLAN.md`). M1 à M10 codés, testés sur appareils par Yann.
-- **Prochaine action :** Yann installe la nouvelle version (export JSON avant) et suit la partie « Phase 4 » de `docs/VERIFICATIONS.md`.
+- **Phase actuelle :** Phase 5, ce qui manquait pour un usage dans la durée. Phases 1 à 4 testées sur appareils par Yann.
+- **Prochaine action :** Yann installe la nouvelle version (export JSON avant) et suit la partie « Phase 5 » de `docs/VERIFICATIONS.md`.
 - **GitHub :** https://github.com/YannLf3/BetterLife (public, MIT). Commits + push sur `main` au fil des étapes (accord de Yann, 2026-12-24).
 
 ## Tableau de bord
 
 | Phase | Module | Statut |
 |---|---|---|
-| 0 | Mise en place Xcode, cibles, capabilities, package, 1er build | 🟡 iPhone OK, montre à connecter |
-| 1 | M1 Score | 🟢 codé, à vérifier sur appareil |
-| 1 | M2 Complication + widget | 🟢 codé, à vérifier sur appareil |
-| 1 | M3 Analyses + export | 🟢 codé, à vérifier sur appareil |
-| 1 | M4 Bilan hebdo | 🟢 codé, à vérifier sur appareil |
-| 2 | M5 à M9 | 🟢 codé, à vérifier sur appareil |
-| 3 | M10 Badges | 🟢 codé, à vérifier sur appareil |
-| 4 | Lots 1 à 6 (`PHASE4-PLAN.md`) | 🟢 codés, à vérifier sur appareil |
+| 0 | Mise en place Xcode, cibles, capabilities, package, 1er build | ✅ fait |
+| 1 | M1 Score | ✅ testé par Yann sur ses appareils |
+| 1 | M2 Complication + widget | ✅ testé par Yann sur ses appareils |
+| 1 | M3 Analyses + export | ✅ testé par Yann sur ses appareils |
+| 1 | M4 Bilan hebdo | ✅ testé par Yann sur ses appareils |
+| 2 | M5 à M9 | ✅ testé par Yann sur ses appareils |
+| 3 | M10 Badges | ✅ testé par Yann sur ses appareils |
+| 4 | Lots 1 à 6 (`PHASE4-PLAN.md`) | ✅ testés par Yann sur ses appareils |
+| 5 | Durée : sauvegarde, score qui apprend, conclusions, cycles, reprise de séance, mesures physiques, confidentialité | 🟢 codé, à vérifier sur appareil |
 
 ## Décisions et choix (avec raison)
 
@@ -42,6 +43,10 @@
 | 2026-12-24 | Le bouton eau du widget dépose le verre dans l'App Group, l'app l'écrit dans Santé à son prochain réveil | Le widget n'a pas l'autorisation HealthKit, et aucun verre n'est perdu ni compté deux fois |
 | 2026-12-24 | Pas de mode arrière-plan pour les séances sur iPhone, l'écran reste allumé | `workout-processing` sur iPhone risque un refus App Store |
 | 2026-12-24 | Historique lu sur 400 jours | Tendances 6 mois et 1 an |
+| 2026-12-24 | Sauvegarde automatique par dossier choisi, sans les mesures lues dans Santé | Compte gratuit : pas de CloudKit. Règle Apple 5.1.3 : pas de données de santé personnelles dans iCloud |
+| 2026-12-24 | De nouveaux poids ne sont proposés qu'à partir de 21 réponses, et s'ils se vérifient sur des jours non utilisés pour les choisir | Éviter de « trouver » un réglage dû au hasard |
+| 2026-12-24 | Une conclusion demande 12 jours de chaque côté et un écart très net | Une douzaine de comparaisons sont faites à la fois : un seuil classique donnerait de fausses conclusions |
+| 2026-12-24 | Séance coupée depuis moins de 30 min : reprise en pause. Au-delà : close avec ce qui a été fait | Ne rien perdre, sans gonfler la durée |
 
 ## Journal
 
@@ -85,8 +90,14 @@
 - Siri et Raccourcis : ajouter un verre, mon score, commencer ma séance.
 - Vérifié : une base créée avec l'ancienne version s'ouvre avec la nouvelle, sans perte.
 
+### 2026-12-24 · Session 4 : phase 5
+- Sauvegarde automatique hebdomadaire (8 fichiers gardés), question du soir sur iPhone et montre, score personnalisé, conclusions personnelles, quatre objectifs de 8 semaines avec avant / après, reprise d'une séance après fermeture de l'app, pas, poids et VO2 max.
+- Politique de confidentialité (`CONFIDENTIALITE.md` et écran dans Réglages), manifeste de confidentialité Apple, contrôle d'accessibilité.
+- Vérifié : une base créée avec la version précédente s'ouvre avec la nouvelle, sans perte.
+
 ## Problèmes connus / points ouverts
 
 - **Non vérifié, demande les vrais appareils** : échange iPhone/montre, complication sur le cadran, vibrations et voix, fréquence cardiaque en séance, bilan par Apple Intelligence, mise à jour en arrière-plan. Pour la phase 4 : voir `VERIFICATIONS.md`.
 - La mise à jour en arrière-plan demande Réglages > Général > Actualiser en arrière-plan activé pour BetterLife.
-- Si l'app montre est fermée de force avant l'écran de résumé, la séance reste dans Santé mais pas dans l'historique BetterLife.
+- Sauvegarde automatique dans iCloud Drive : elle contient encore les séances faites et les réponses du soir. À réévaluer face à la règle 5.1.3 avant une soumission (voir `APP-STORE.md`).
+- La sauvegarde se fait à l'ouverture de l'app : sans ouverture, pas de sauvegarde.

@@ -101,10 +101,18 @@ public enum DefaultPlans {
         plan(3, "Cardio court", rounds: 3, [("jumping-jack", 30, 20), ("high-knees", 20, 30), ("mountain-climber", 20, 30), ("squat", 10, 60)])
     ]
 
-    private static func plan(_ number: Int, _ name: String, rounds: Int, _ steps: [(String, Int, Int)]) -> WorkoutPlan {
+    /// Séances des programmes, ajoutées seulement quand on choisit l'objectif.
+    public static let library: [WorkoutPlan] = all + [
+        plan(4, "Force du bas du corps", rounds: 3, [("squat", 12, 60), ("lunge", 12, 60), ("single-leg-bridge", 8, 60), ("chair", 30, 75)]),
+        plan(5, "Force du haut du corps", rounds: 3, [("pushup", 8, 75), ("dips", 8, 75), ("superman", 12, 45), ("side-plank", 20, 60)]),
+        plan(6, "Cardio long", rounds: 3, [("jumping-jack", 40, 20), ("mountain-climber", 24, 30), ("high-knees", 30, 30), ("squat", 15, 60)]),
+        plan(7, "Souplesse", rounds: 2, [("arm-circles", 30, 10), ("good-morning", 30, 10), ("forward-fold", 40, 10), ("quad-stretch", 40, 10), ("child-pose", 45, 15)], hasWarmup: false)
+    ]
+
+    private static func plan(_ number: Int, _ name: String, rounds: Int, _ steps: [(String, Int, Int)], hasWarmup: Bool? = nil) -> WorkoutPlan {
         WorkoutPlan(id: uuid(number, 0), name: name, rounds: rounds, steps: steps.enumerated().map { index, step in
             WorkoutStep(id: uuid(number, index + 1), exerciseID: step.0, target: step.1, restSeconds: step.2)
-        })
+        }, hasWarmup: hasWarmup)
     }
 
     private static func uuid(_ plan: Int, _ step: Int) -> UUID {

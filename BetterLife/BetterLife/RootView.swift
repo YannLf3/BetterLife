@@ -32,16 +32,20 @@ struct RootView: View {
 }
 
 struct DemoBadge: View {
+    /// Version courte, pour les titres de section.
+    var isShort = false
     @Environment(AppModel.self) private var model
     var body: some View {
         if model.settings.demoMode {
-            Label("DÉMO : données fictives", systemImage: "theatermasks.fill")
+            Label(isShort ? "DÉMO" : "DÉMO : données fictives", systemImage: "theatermasks.fill")
                 .labelStyle(.titleAndIcon)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.white)
                 .tint(.white)
                 .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(Theme.mind.opacity(0.25), in: .capsule)
+                .background(Theme.mind.opacity(0.25), in: .rect(cornerRadius: 16))
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .accessibilityLabel("DÉMO : données fictives")
         }
     }
 }

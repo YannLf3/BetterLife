@@ -18,8 +18,14 @@ Relevé le 2026-12-24. Relire les règles d'Apple avant une vraie soumission. Ce
 - [ ] **Nom** : plusieurs apps santé s'appellent déjà BetterLife. Choisir un nom distinctif et vérifier les marques (INPI, EUIPO).
 - [ ] Compte Apple Developer payant.
 - [ ] Vérifier que les séances sur iPhone s'enregistrent sans mode arrière-plan.
-- [ ] Politique de confidentialité en ligne, lien dans l'app et sur la fiche.
+- [x] Politique de confidentialité : `docs/CONFIDENTIALITE.md`, lisible en ligne sur GitHub, reprise dans Réglages > Confidentialité.
+- [ ] Mettre son adresse sur la fiche App Store, et un vrai moyen de contact.
+- [x] Manifeste de confidentialité (`PrivacyInfo.xcprivacy`) dans l'app iPhone et l'app montre.
+- [ ] **Sauvegarde automatique et règle 5.1.3** : « may not store personal health information in iCloud ». Les mesures de Santé sont exclues, mais les séances et les réponses du soir restent. Avant de soumettre : les retirer aussi, ou limiter la sauvegarde au dossier local.
 - [ ] Déclarer les données de santé utilisées sur la fiche App Store.
+
+## Pistes de nom
+Aucune app du même nom dans la recherche App Store France le 2026-12-24 (cinq premiers résultats seulement) : **Éclosio**, **Élanflore**, **Formélia**, **Tonyflore**. Écartés : Pétalia (deux apps), Refleurir (proche d'Afterbloom). Ce n'est pas une recherche de marque : vérifier sur data.inpi.fr et EUIPO avant de choisir.
 
 ## Sources
 - https://developer.apple.com/app-store/review/guidelines/ (1.4.1, 4.1, 5.1.1, 5.1.3, 5.2.5)

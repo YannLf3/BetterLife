@@ -43,6 +43,7 @@ final class WatchModel: NSObject, WCSessionDelegate {
     }
 
     func becameActive() async {
+        await WorkoutManager.shared.recover()
         payload.resetIfNewDay()
         guard !isUITest else { return }
         // Sans effet visible si tout a déjà été demandé.
@@ -91,6 +92,14 @@ final class WatchModel: NSObject, WCSessionDelegate {
         savePayload()
         send(.habit(id: id, day: payload.day, value: max(0, value)))
         WKInterfaceDevice.current().play(.click)
+    }
+
+    func saveCheckIn(_ value: Int) {
+        payload.resetIfNewDay()
+        payload.checkIn = value
+        savePayload()
+        if !payload.isDemo { send(.checkIn(day: payload.day, value: value)) }
+        WKInterfaceDevice.current().play(.success)
     }
 
     func addNote(_ text: String) {

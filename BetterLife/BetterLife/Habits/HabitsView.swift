@@ -36,7 +36,7 @@ struct HabitsView: View {
                 }
 
                 Section {
-                    LabeledContent("État d'esprit (24 h)", value: moodText(model.todayMetrics?.mood) ?? "Pas noté")
+                    LabeledContent("État d'esprit (24 h)", value: MoodText.label(model.todayMetrics?.mood) ?? "Pas noté")
                     Button("Écrire une note", systemImage: "square.and.pencil") { editedNote = NoteDraft() }
                     ForEach(journal) { entry in
                         Button { editedNote = NoteDraft(entry) } label: {
@@ -44,7 +44,7 @@ struct HabitsView: View {
                                 Text(entry.text).lineLimit(4)
                                 HStack {
                                     Text(entry.date.formatted(.dateTime.weekday().day().month().hour().minute().locale(.french)))
-                                    if let mood = moodText(mood(on: entry.date)) { Text("· \(mood)") }
+                                    if let mood = MoodText.label(mood(on: entry.date)) { Text("· \(mood)") }
                                 }
                                 .font(.caption).foregroundStyle(.secondary)
                             }
@@ -76,17 +76,6 @@ struct HabitsView: View {
     private func mood(on date: Date) -> Double? {
         let day = Calendar.betterLife.startOfDay(for: date)
         return model.metrics.first { $0.day == day }?.mood
-    }
-
-    private func moodText(_ valence: Double?) -> String? {
-        guard let valence else { return nil }
-        return switch valence {
-        case ..<(-0.4): "désagréable"
-        case ..<(-0.1): "plutôt désagréable"
-        case ..<0.1: "neutre"
-        case ..<0.4: "plutôt agréable"
-        default: "agréable"
-        }
     }
 }
 

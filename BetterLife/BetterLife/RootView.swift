@@ -13,6 +13,7 @@ struct RootView: View {
             Tab("Habitudes", systemImage: "checklist", value: .habits) { HabitsView() }
             Tab("Réglages", systemImage: "gearshape", value: .settings) { SettingsView() }
         }
+        .preferredColorScheme(.dark)
         .fullScreenCover(isPresented: .constant(!model.settings.onboardingDone)) { OnboardingView() }
         .alert("BetterLife", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("OK") {}
@@ -37,15 +38,5 @@ struct DemoBadge: View {
                 .padding(.horizontal, 12).padding(.vertical, 6)
                 .background(.yellow.opacity(0.25), in: .capsule)
         }
-    }
-}
-
-struct Card<Content: View>: View {
-    @ViewBuilder var content: Content
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) { content }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
-            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
     }
 }

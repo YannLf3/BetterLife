@@ -3,10 +3,10 @@ import SwiftUI
 public extension SubscoreKind {
     var color: Color {
         switch self {
-        case .sleep: .indigo
-        case .recovery: .pink
-        case .mind: .teal
-        case .load: .orange
+        case .sleep: Theme.sleep
+        case .recovery: Theme.recovery
+        case .mind: Theme.mind
+        case .load: Theme.load
         }
     }
 }

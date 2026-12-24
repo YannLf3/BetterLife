@@ -5,8 +5,8 @@
 
 ## Où on en est
 
-- **Phase actuelle :** code des Phases 1, 2 et 3 (M1 à M10) écrit et testé au simulateur. Reste la vérification sur appareils réels.
-- **Prochaine action (Yann) :** connecter la montre dans Xcode (`docs/PHASE0-GUIDE.md` étape 7), lancer l'app sur iPhone et montre, puis dérouler `docs/VERIFICATIONS.md`.
+- **Phase actuelle :** Phase 4, refonte visuelle et améliorations (`docs/PHASE4-PLAN.md`). M1 à M10 codés, testés sur appareils par Yann.
+- **Prochaine action :** Yann valide le nouvel écran Aujourd'hui, puis le style est étendu aux autres écrans (suite du lot 1).
 - **GitHub :** https://github.com/YannLf3/BetterLife (public, MIT). Commits + push sur `main` au fil des étapes (accord de Yann, 2026-12-24).
 
 ## Tableau de bord
@@ -65,6 +65,11 @@
 - App iPhone (5 onglets + accueil), widgets, complication, app montre (score, séances guidées, eau, habitudes, note), icône.
 - Tests d'interface : 7 parcours iPhone dont une vraie lecture/écriture dans Santé, 2 parcours montre dont une séance complète. Plus 3 tests d'intégration.
 - Constat iOS 27 : la demande Santé a 2 écrans, et le second présélectionne « 30 derniers jours ». L'accueil explique quoi choisir.
+
+### 2026-12-24 · Session 2 (suite)
+- Yann a testé l'app sur ses appareils. Demande : plus belle, et des manques à combler.
+- Plan en 6 lots validé, style « Apple Forme ». Mode sombre imposé dans l'app iPhone.
+- Lot 1, écran Aujourd'hui refait : anneaux par sous-score, 7 derniers jours, tuiles, verres d'eau (`UI/Theme.swift`, `Design/Components.swift`). 29 tests du package et le parcours Aujourd'hui passent.
 
 ## Problèmes connus / points ouverts
 

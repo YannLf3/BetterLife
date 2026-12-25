@@ -38,12 +38,14 @@ Avant d'installer : **Réglages > Exporter mes données** dans l'app actuelle. L
 
 ## Phase 5 (nouvelle version)
 
+Confirmée par Yann le 2026-12-25.
+
 Avant d'installer : **Réglages > Exporter mes données** dans l'app actuelle. La base de données change.
 
-- [ ] Au premier lancement, iPhone et montre redemandent l'accès à Santé (pas, poids, VO2 max) : tout accepter.
-- [ ] Réglages > Sauvegarde automatique > Choisir un dossier : un fichier `BetterLife-auto-…json` apparaît dans le dossier.
-- [ ] Répondre à « Ta forme réelle » sur l'iPhone, puis sur la montre (page Mental) : la réponse passe de l'un à l'autre.
-- [ ] Montre : lancer une séance, fermer l'app de force, la rouvrir. La séance reprend en pause. La finir, puis vérifier qu'elle n'est qu'une fois dans Santé.
-- [ ] Même essai sur l'iPhone.
-- [ ] Analyses : pas, poids et VO2 max correspondent à Santé.
-- [ ] Séances > Programme : choisir un objectif, ses séances s'ajoutent à la liste.
+- [x] Au premier lancement, iPhone et montre redemandent l'accès à Santé (pas, poids, VO2 max) : tout accepter.
+- [x] Réglages > Sauvegarde automatique > Choisir un dossier : un fichier `BetterLife-auto-…json` apparaît dans le dossier.
+- [x] Répondre à « Ta forme réelle » sur l'iPhone, puis sur la montre (page Mental) : la réponse passe de l'un à l'autre.
+- [x] Montre : lancer une séance, fermer l'app de force, la rouvrir. La séance reprend en pause. La finir, puis vérifier qu'elle n'est qu'une fois dans Santé.
+- [x] Même essai sur l'iPhone.
+- [x] Analyses : pas, poids et VO2 max correspondent à Santé.
+- [x] Séances > Programme : choisir un objectif, ses séances s'ajoutent à la liste.

@@ -5,8 +5,8 @@
 
 ## Où on en est
 
-- **Phase actuelle :** Phase 5, ce qui manquait pour un usage dans la durée. Phases 1 à 4 testées sur appareils par Yann.
-- **Prochaine action :** Yann installe la nouvelle version (export JSON avant) et suit la partie « Phase 5 » de `docs/VERIFICATIONS.md`.
+- **Phase actuelle :** Phase 5, ce qui manquait pour un usage dans la durée. Phases 1 à 5 testées sur appareils par Yann (2026-12-25).
+- **Prochaine action :** aucune tâche de code en attente. Avant une publication : choisir le nom, prendre le compte payant, régler le point iCloud (`docs/APP-STORE.md`).
 - **GitHub :** https://github.com/YannLf3/BetterLife (public, MIT). Commits + push sur `main` au fil des étapes (accord de Yann, 2026-12-24).
 
 ## Tableau de bord
@@ -21,7 +21,7 @@
 | 2 | M5 à M9 | ✅ testé par Yann sur ses appareils |
 | 3 | M10 Badges | ✅ testé par Yann sur ses appareils |
 | 4 | Lots 1 à 6 (`PHASE4-PLAN.md`) | ✅ testés par Yann sur ses appareils |
-| 5 | Durée : sauvegarde, score qui apprend, conclusions, cycles, reprise de séance, mesures physiques, confidentialité | 🟢 codé, à vérifier sur appareil |
+| 5 | Durée : sauvegarde, score qui apprend, conclusions, cycles, reprise de séance, mesures physiques, confidentialité | ✅ testé par Yann sur ses appareils |
 
 ## Décisions et choix (avec raison)
 
@@ -97,7 +97,6 @@
 
 ## Problèmes connus / points ouverts
 
-- **Non vérifié, demande les vrais appareils** : échange iPhone/montre, complication sur le cadran, vibrations et voix, fréquence cardiaque en séance, bilan par Apple Intelligence, mise à jour en arrière-plan. Pour la phase 4 : voir `VERIFICATIONS.md`.
 - La mise à jour en arrière-plan demande Réglages > Général > Actualiser en arrière-plan activé pour BetterLife.
 - Sauvegarde automatique dans iCloud Drive : elle contient encore les séances faites et les réponses du soir. À réévaluer face à la règle 5.1.3 avant une soumission (voir `APP-STORE.md`).
 - La sauvegarde se fait à l'ouverture de l'app : sans ouverture, pas de sauvegarde.
